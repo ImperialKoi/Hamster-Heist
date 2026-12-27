@@ -13,12 +13,12 @@ const float DIR_Y[17] = {0, 0, 0.38268343f, 0.70710678f, 0.92387953f, 1, 0.92387
 const StageDef STAGES[STAGE_COUNT] = {
     {.name = "roll", .map = MAP_BOARD, .players = 1, .flags = ST_TOUCH | ST_SINGLE, .need = {8}, .lying = {1}, .clump = 1, .seconds = 30},
     {.name = "edges", .map = MAP_COASTERS, .players = 1, .flags = ST_TOUCH, .need = {10}, .lying = {3}, .clump = 1, .seconds = 45},
-    {.name = "stash", .map = MAP_TRAY, .players = 1, .flags = 0, .need = {12}, .lying = {12}, .clump = 3, .seconds = 60},
+    {.name = "stash", .map = MAP_TRAY, .players = 1, .flags = 0, .need = {16}, .lying = {12}, .clump = 3, .seconds = 60},
     {.name = "climb", .map = MAP_SHELF, .players = 1, .flags = 0, .need = {0, 3}, .lying = {0, 2}, .clump = 1, .seconds = 60},
-    {.name = "nutball", .map = MAP_NUTBALL, .players = 1, .flags = 0, .need = {0, 0, 2}, .lying = {0, 0, 1}, .clump = 1, .seconds = 60},
+    {.name = "nutball", .map = MAP_NUTBALL, .players = 1, .flags = 0, .need = {0, 0, 3}, .lying = {0, 0, 1}, .clump = 1, .seconds = 60},
     {.name = "cat", .map = MAP_SILL, .players = 1, .flags = ST_CAT, .need = {10, 2}, .lying = {10, 2}, .clump = 2, .seconds = 75},
-    {.name = "rival", .map = MAP_TIN, .players = 2, .flags = ST_RAID | ST_OVERTIME, .need = {12}, .lying = {12}, .clump = 4, .seconds = 75},
-    {.name = "desk", .map = MAP_DESK, .players = 2, .flags = ST_CAT | ST_RAID | ST_OVERTIME, .need = {12, 3, 1}, .lying = {16, 3, 1}, .clump = 4, .seconds = 180},
+    {.name = "rival", .map = MAP_TIN, .players = 2, .flags = ST_RAID | ST_OVERTIME, .need = {20}, .lying = {8}, .clump = 4, .seconds = 90},
+    {.name = "desk", .map = MAP_DESK, .players = 2, .flags = ST_CAT | ST_RAID | ST_OVERTIME, .need = {20, 5, 2}, .lying = {16, 3, 1}, .clump = 4, .seconds = 180},
 };
 
 // ------------------------------------------------------------------------------------------------------------ map tables
