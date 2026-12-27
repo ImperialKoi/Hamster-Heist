@@ -1,0 +1,18 @@
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+
+typedef struct {
+  char dir[400];          // everything goes here
+  int threads, matches, horizon, epochs, minibatch;
+  int64_t save_every;     // rounds between saved replays
+  int64_t patience;       // decisions after which a stage is left even if it is not mastered
+  double hours;           // stop after this long, 0 = never
+  int first_stage, last_stage;
+  float lr, gamma, lambda, kl;
+  uint64_t seed;
+} TrainCfg;
+
+void train_defaults(TrainCfg *c);
+int train(const TrainCfg *c);
+double now_seconds(void);
