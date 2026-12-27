@@ -1,0 +1,11 @@
+# portable tools and downloads (big, re-downloadable, see CLAUDE.md)
+/tools/
+# build output
+/build/
+/dist/
+# training output (large, lives on the machine that trains)
+/runs/
+__pycache__/
+*.pyc
+*.blend1
+/tmp/
