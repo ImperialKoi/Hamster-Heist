@@ -2,9 +2,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../engine/bots.h"
+#include "../engine/golden.h"
 #include "../engine/obs.h"
 #define API __declspec(dllexport)
 API void e_init(void) { worlds_init(); obs_init(); }
+API unsigned long long e_golden(int stage, unsigned long long seed) { static Game g; return golden_play(stage, seed, &g); }
+API unsigned long long e_rules(void) { return rules_id(); }
 API int o_n(void) { return OBS_N; }
 API const char *o_name(int i) { return obs_name(i); }
 API int o_eyes(void) { return (int)sizeof(Eyes); }

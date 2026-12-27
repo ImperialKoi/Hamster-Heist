@@ -36,3 +36,10 @@ Update `TASKS.md` and `PROGRESS.md` *as you go*, not at the end. Commit locally 
 - Windows 11, Ryzen 9 7940H (8c/16t), 39 GB RAM, Radeon 780M iGPU, 2560x1600@144. No NVIDIA/CUDA.
 - `python` on PATH is the Microsoft Store stub. Real one: `C:\Users\ziwei\AppData\Local\Programs\Python\Python312\python.exe` (3.12.4; has numpy 1.26, torch 2.3.1 CPU, PIL, matplotlib, scipy).
 - No node, no gcc/MSVC, no WSL. Chrome and Edge are installed (used headless for screenshots).
+
+## Layout and commands (PY = the real Python above)
+- `engine/` game rules, physics, bots, observations, WASM entry (C) | `maps/*.json` -> `PY maps/build_maps.py` -> `engine/maps_data.h`
+- `trainer/` AI training (C) | `art/` Blender scripts | `web/` browser game | `docs/` design and style | `tests/`
+- Build: `PY build.py [win pi5 kaggle web test]`. Tests: `PY tests/test_engine.py`, `test_obs.py`, `test_wasm.py`, `fairness.py`, `bot_stats.py`
+- Train: `build/hamster.exe train --run runs/NAME --threads 8 --hours 0.5` (continues an existing run). Leave cores free for other work.
+- Any change to rules or maps: rebuild `test` and `web`, run all tests.

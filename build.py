@@ -19,7 +19,7 @@ TARGETS = {
     "pi5": dict(flags=["-target", "aarch64-linux-musl", "-mcpu=cortex_a76"], out="build/hamster-pi5", trainer=True, link=["-static", "-s"]),
     "kaggle": dict(flags=["-target", "x86_64-linux-musl", "-mcpu=x86_64_v3"], out="build/hamster-x64", trainer=True, link=["-static", "-s"]),
     "test": dict(flags=["-target", "x86_64-windows-gnu", "-mcpu=x86_64_v3", "-DHAMSTER_DLL"], out="build/engine_test.dll", trainer=False, link=["-shared"], extra=["tests/engine_shim.c"]),
-    "web": dict(flags=["-target", "wasm32-freestanding", "-mcpu=generic+simd128+bulk_memory+nontrapping_fptoint", "-ffreestanding"], out="web/engine.wasm", trainer=False,
+    "web": dict(flags=["-target", "wasm32-freestanding", "-mcpu=generic+simd128+bulk_memory+nontrapping_fptoint", "-ffreestanding", "-Iengine/libc"], out="web/engine.wasm", trainer=False,
                 link=["-nostdlib", "-Wl,--no-entry", "-Wl,--strip-all", "-Wl,-z,stack-size=262144"], extra=["engine/wasm.c"]),
 }
 

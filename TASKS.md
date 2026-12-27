@@ -9,17 +9,19 @@ Status: `[ ]` todo, `[~]` in progress, `[x]` done and verified. Order = priority
 
 ## Phase 1: Design
 - [x] `docs/DESIGN.md` v1 (shopping list: seeds, berries, walnuts), `docs/STYLE.md` ("Handmade Midnight")
-- [~] Critique workflow (fun: done and folded in; rl, art, engine: still running)
+- [~] Critique workflow: fun review done and folded in. RL, art and engine reviews were stopped unfinished at the usage limit (see PROGRESS.md)
 
 ## Phase 2: Engine (`engine/`, `maps/`)
 - [x] Physics, rules, 8 stages, 8 maps, scripted bots
 - [x] Test suite: rules, exact left/right symmetry, exploits, cat fairness, fuzz (`tests/test_engine.py`)
-- [ ] WebAssembly build (`engine/wasm.c`) + check that Windows, WASM and ARM give the same match hashes
+- [x] WebAssembly build (`engine/wasm.c`), bit-identical to Windows in 48 whole matches (`tests/test_wasm.py`)
+- [ ] Same check for ARM (built, never run). `hamster check` must compare with an expected id, so the user can run it on the Pi
 
 ## Phase 3: AI (`trainer/`)
 - [x] Network, PPO gradients, Adam in C, verified against PyTorch
-- [~] Observations (`engine/obs.c`): own state current, rival and cat 2 decisions late
-- [ ] Trainer main: parallel matches, curriculum, self-play league, Elo, checkpoints, JSON replays, status file
+- [x] Observations (`engine/obs.c`): own state current, rival and cat 2 decisions late (`tests/test_obs.py`)
+- [~] Trainer (`trainer/train.c`): runs, masters stage 1, writes replays, brains, log, status, checkpoint. Not tested yet: resuming, stages 3-8, league
+- [ ] **NEXT: stage 2 (`edges`) gets stuck**, the AI stops jumping (see PROGRESS.md)
 - [ ] Test runs on this PC, tuning, a first strong AI
 - [ ] Pi 5 package (one command, resumes by itself), Kaggle notebook
 

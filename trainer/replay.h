@@ -1,9 +1,7 @@
 // Replays as JSON. See docs/REPLAYS.md for the format.
 #pragma once
+#include "../engine/golden.h"
 #include "match.h"
-
-// Changes whenever the rules, the physics or the maps change. A replay plays back exactly on an engine with the same id.
-uint64_t rules_id(void);
 
 char replay_letter(uint32_t in);
 uint32_t replay_buttons(char letter);
