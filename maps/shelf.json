@@ -1,0 +1,15 @@
+{"title": "Berry Climb", "bounds": [-12, -11, 12, 6.5], "start": [[-9.2, -1.5, 0]], "nests": [[-9.2, -1.5, 0]], "nest_r": 1.9, "seed_zones": [[-5, -6, -2, 6]],
+ "perches": [[2.5, 3.0], [9.6, 3.4], [6.5, -10.2], [9.8, -3.6]],
+ "props": [
+  {"model": "shelf_board", "at": [0, 0, 0]},
+  {"model": "matchbox", "at": [-9.2, -1.5, 0]},
+  {"model": "book_atlas", "at": [2.5, 2.6, 0]},
+  {"model": "book_novel", "at": [2.5, 2.9, 0.9]},
+  {"model": "wooden_box", "at": [2.5, 3.0, 1.7]},
+  {"model": "ruler_ramp", "at": [0.2, -2.35, 0.34], "rot": [0, 12.5, -90]},
+  {"model": "flowerpot", "at": [9.6, 3.4, 0]},
+  {"model": "gumdrop", "at": [8.4, 0.2, 0]},
+  {"model": "flowerpot", "at": [9.8, -3.6, 0]},
+  {"model": "ruler_plank", "at": [6.5, -8.4, 0], "rot": 90},
+  {"model": "eraser", "at": [4.5, -4.2, 0], "rot": 30}
+ ]}

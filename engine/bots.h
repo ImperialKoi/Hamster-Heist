@@ -3,22 +3,23 @@
 #include "sim.h"
 
 typedef struct {
-  int greed;        // goes home once it carries this much
+  int greed;        // goes home once its cheeks hold this much weight
   int hunt;         // chases the rival when the rival carries at least this much (99 = never)
+  float raid;       // appetite for the rival's pantry, 0..1
   float wander;     // chance per decision of a random move: clumsiness
-  float caution;    // 0 = ignores the cat and edges at speed, 1 = careful
+  float caution;    // 0 = ignores the cat and edges, 1 = careful
 } BotStyle;
 
-typedef enum { BOT_IDLE, BOT_ROOKIE, BOT_FORAGER, BOT_BULLY, BOT_MISER, BOT_COUNT } BotKind;
+typedef enum { BOT_IDLE, BOT_ROOKIE, BOT_FORAGER, BOT_BULLY, BOT_RAIDER, BOT_COUNT } BotKind;
 extern const BotStyle BOT_STYLES[BOT_COUNT];
 
 typedef struct {
   int kind;
   Rng rng;
-  int target;       // seed slot, -1 = none
-  int stuck;        // decisions spent hardly moving
-  int detour, detour_dir;
+  int goal;         // what it is doing: a slot in item[], or one of the values below. Kept to avoid dithering
+  int stuck, detour, detour_dir;
 } Bot;
+enum { GOAL_NONE = -1, GOAL_NUT = 100, GOAL_HOME, GOAL_HUNT, GOAL_RAID };
 
 void bot_init(Bot *b, int kind, uint64_t seed);
 uint32_t bot_act(Bot *b, const Game *g, int me);  // call every STEP_TICKS, hold the result in between

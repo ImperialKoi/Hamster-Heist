@@ -1,15 +1,15 @@
 #include "bots.h"
 
 const BotStyle BOT_STYLES[BOT_COUNT] = {
-    [BOT_IDLE] = {.greed = 99, .hunt = 99, .wander = 1.0f, .caution = 0.0f},
-    [BOT_ROOKIE] = {.greed = 5, .hunt = 99, .wander = 0.30f, .caution = 0.3f},
-    [BOT_FORAGER] = {.greed = 7, .hunt = 99, .wander = 0.03f, .caution = 1.0f},
-    [BOT_BULLY] = {.greed = 6, .hunt = 3, .wander = 0.03f, .caution = 0.8f},
-    [BOT_MISER] = {.greed = 3, .hunt = 9, .wander = 0.03f, .caution = 1.0f},
+    [BOT_IDLE] = {.greed = 99, .hunt = 99, .raid = 0.0f, .wander = 1.0f, .caution = 0.0f},
+    [BOT_ROOKIE] = {.greed = 4, .hunt = 99, .raid = 0.0f, .wander = 0.30f, .caution = 0.3f},
+    [BOT_FORAGER] = {.greed = 6, .hunt = 99, .raid = 0.0f, .wander = 0.03f, .caution = 1.0f},
+    [BOT_BULLY] = {.greed = 5, .hunt = 3, .raid = 0.2f, .wander = 0.03f, .caution = 0.8f},
+    [BOT_RAIDER] = {.greed = 5, .hunt = 6, .raid = 1.0f, .wander = 0.03f, .caution = 0.9f},
 };
 
 void bot_init(Bot *b, int kind, uint64_t seed) {
-  *b = (Bot){.kind = kind, .rng = rng_make(seed, 77), .target = -1};
+  *b = (Bot){.kind = kind, .rng = rng_make(seed, 77), .goal = GOAL_NONE};
 }
 
 // Picks the direction that best leads to `goal` without rolling off something or into something.
@@ -53,72 +53,152 @@ static int steer(const Game *g, const Ball *b, v3 goal, float care, bool *jump, 
   return pick;
 }
 
+// Next waypoint along a distance field towards its zero. Follows hops and gumdrops, so bots can climb.
+static v3 follow(const World *w, const uint16_t f[GH_MAX][GW_MAX], v3 p, bool *hop) {
+  static const int8_t DX[16] = {1, 0, -1, 0, 1, -1, -1, 1, 2, 1, -1, -2, -2, -1, 1, 2};
+  static const int8_t DY[16] = {0, 1, 0, -1, 1, 1, -1, -1, 1, 2, 2, 1, -1, -2, -2, -1};
+  int x = grid_x(w, p.x), y = grid_y(w, p.y);
+  *hop = false;
+  if (f[y][x] == FAR) {  // hugging a wall or in the air: aim for the best grid point nearby
+    int best = FAR, bx = x, by = y;
+    for (int b = -2; b <= 2; b++)
+      for (int a = -2; a <= 2; a++) {
+        int i = x + a, j = y + b;
+        if (i >= 0 && j >= 0 && i < w->gw && j < w->gh && f[j][i] < best) best = f[j][i], bx = i, by = j;
+      }
+    return V(w->gx + (float)bx * G, w->gy + (float)by * G, w->top[by][bx]);
+  }
+  // Walk a few links ahead for a smooth line, but stop at the first one that leaves the ground.
+  for (int step = 0; step < 4 && f[y][x]; step++) {
+    int best = f[y][x], bx = x, by = y, reach = w->boing[y][x] ? 10 : 7;
+    bool air = false;
+    for (int k = 0; k < 16; k++)
+      for (int m = 1; m <= (k < 8 ? reach : 3); m++) {
+        int i = x + DX[k] * m, j = y + DY[k] * m;
+        if (i < 0 || j < 0 || i >= w->gw || j >= w->gh || f[j][i] == FAR) break;
+        float d = len2d((float)(DX[k] * m) * G, (float)(DY[k] * m) * G);
+        int cost = (int)(d * 8.0f + 0.5f);
+        bool jump = m > 1 || hm_abs(w->top[j][i] - w->top[y][x]) > 0.55f * d;
+        if (f[j][i] + cost + (jump ? 8 : 0) <= f[y][x] && f[j][i] < best) best = f[j][i], bx = i, by = j, air = jump;
+      }
+    if (bx == x && by == y) break;
+    if (air) {
+      if (step == 0) *hop = !w->boing[y][x], x = bx, y = by;
+      break;
+    }
+    x = bx, y = by;
+  }
+  return V(w->gx + (float)x * G, w->gy + (float)y * G, w->top[y][x]);
+}
+
+static float dist2(v3 a, v3 b) { return len2d(a.x - b.x, a.y - b.y); }
+
 uint32_t bot_act(Bot *bot, const Game *g, int me) {
   const BotStyle *st = &BOT_STYLES[bot->kind];
   const Ball *b = &g->b[me], *r = &g->b[!me];
+  const World *w = g->w;
   if (b->respawn > 0 || b->stun > 0) return 0;
-  if (rng_f(&bot->rng) < st->wander) return bot->kind == BOT_IDLE ? (uint32_t)rng_int(&bot->rng, 3) == 0 : (uint32_t)rng_int(&bot->rng, 17);
-
-  bool has_nest = g->w->def->nest_r > 0, rival = g->n_players == 2 && r->respawn == 0;
-  float speed = len2d(b->v.x, b->v.y);
-  v3 goal = b->p;
-  bool attack = false;
+  if (bot->kind == BOT_IDLE) return 0;
+  if (rng_f(&bot->rng) < st->wander) return (uint32_t)rng_int(&bot->rng, 17);
+  bool has_nest = w->def->nest_r > 0, rival = g->n_players == 2 && r->respawn == 0, hop = false, jump = false, attack = false;
+  float clear = 0.0f, care = 0.3f + 0.7f * st->caution;
 
   // Get out from under the paw first.
-  if (g->cat_phase != CAT_REST && rng_f(&bot->rng) < 0.4f + 0.6f * st->caution) {
+  if (g->cat_phase == CAT_LOCKED && rng_f(&bot->rng) < 0.4f + 0.6f * st->caution) {
     float dx = b->p.x + b->v.x * 0.3f - g->cat_p.x, dy = b->p.y + b->v.y * 0.3f - g->cat_p.y, l = len2d(dx, dy);
-    if (g->cat_phase == CAT_LOCKED && l < CAT_R + 1.0f) {
+    if (l < CAT_R + 1.0f) {
       if (l < 0.1f) dx = 1, dy = 0, l = 1;
-      goal = V(b->p.x + dx / l * 4.0f, b->p.y + dy / l * 4.0f, b->p.z);
-      bool jump;
-      float clear;
-      return (uint32_t)steer(g, b, goal, 1.0f, &jump, &clear) | (jump ? IN_JUMP : 0);
+      int d = steer(g, b, V(b->p.x + dx / l * 4.0f, b->p.y + dy / l * 4.0f, b->p.z), 1.0f, &jump, &clear);
+      return (uint32_t)d | (jump ? IN_JUMP : 0);
     }
   }
 
-  int left = game_seconds_left(g);
-  float home = has_nest ? len2d(g->w->def->nest[me].x - b->p.x, g->w->def->nest[me].y - b->p.y) : 0.0f;
-  bool go_home = has_nest && b->carry && (b->carry >= st->greed || (float)left < home / 5.0f + 2.0f || b->in_nest || (home < 5.0f && b->carry >= 2));
-  if (go_home) {
-    goal = g->w->def->nest[me];
-  } else if (rival && r->carry >= st->hunt && r->carry > b->carry && !r->in_nest) {
-    float t = len2d(r->p.x - b->p.x, r->p.y - b->p.y) / 11.0f;
-    goal = add(r->p, mul(r->v, hm_min(t, 0.8f)));
-    attack = true;
+  int load = weight(b), left = game_seconds_left(g);
+  v3 nest = w->def->nest[me];
+  float home = has_nest ? dist2(nest, b->p) : 0.0f;
+  int goal = GOAL_NONE;
+  float best = 1e9f;
+  if (has_nest && load && (load >= st->greed || (float)left < home / 5.0f + 2.0f || b->in_nest == 1 || (home < 5.0f && load >= 2))) {
+    goal = GOAL_HOME;
   } else {
-    float best = 1e9f;
-    int pick = -1;
-    for (int i = 0; i < MAX_SEEDS; i++) {
-      const Seed *s = &g->seed[i];
-      if (!s->kind || (has_nest && b->carry + (s->kind == 2 ? GOLD_WORTH : 1) > CHEEKS)) continue;
-      v3 d = sub(s->p, add(b->p, mul(b->v, 0.3f)));
-      float c = len2d(d.x, d.y) + 2.5f * hm_abs(s->p.z - b->p.z + BALL_R);
-      if (s->kind == 2) c *= 0.4f;
-      if (rival) {  // leave seeds the rival will certainly reach first
-        v3 e = sub(s->p, r->p);
-        if (len2d(e.x, e.y) < 0.5f * len2d(d.x, d.y)) c += 5.0f;
-      }
-      if (i == bot->target) c -= 1.0f;
-      if (c < best) best = c, pick = i;
+    for (int i = 0; i < MAX_ITEMS; i++) {
+      const Item *s = &g->item[i];
+      if (!s->kind || !needs(g, me, s->kind - 1) || (has_nest && load + (s->kind - 1 == BERRY ? BERRY_WEIGHT : 1) > CHEEKS)) continue;
+      float d = dist2(s->p, add(b->p, mul(b->v, 0.3f)));
+      float c = d + 2.0f * hm_abs(s->p.z - b->p.z + BALL_R);
+      if (s->perch) c = (float)w->climb[s->perch - 1][grid_y(w, b->p.y)][grid_x(w, b->p.x)] / 8.0f, c = hm_min(c, 60.0f) * 0.45f;
+      if (rival && dist2(s->p, r->p) < 0.5f * d) c += 5.0f;  // the rival will get there first
+      if (i == bot->goal) c -= 1.5f;
+      if (c < best) best = c, goal = i;
     }
-    bot->target = pick;
-    if (pick >= 0) goal = g->seed[pick].p;
-    else if (has_nest && b->carry) goal = g->w->def->nest[me];
+    if (g->nut.live && needs(g, me, NUT) && load < 3) {
+      float c = dist2(g->nut.p, b->p) * 0.5f + dist2(g->nut.p, nest) * 0.35f - (bot->goal == GOAL_NUT ? 4.0f : 0.0f);
+      if (c < best) best = c, goal = GOAL_NUT;
+    }
+    if (rival && r->in_nest != 1 && weight(r) >= st->hunt && weight(r) > load && dist2(r->p, b->p) < 9.0f) goal = GOAL_HUNT;
+    if (rival && st->raid > 0.0f && !r->shut && load <= CHEEKS - RAID_MAX && dist2(r->p, w->def->nest[!me]) > 9.0f &&
+        ((r->stored[SEED] >= 3 && needs(g, me, SEED)) || (r->stored[BERRY] && needs(g, me, BERRY)))) {
+      float c = dist2(w->def->nest[!me], b->p) * (1.4f - 0.9f * st->raid);
+      if (bot->goal == GOAL_RAID || c < best) goal = GOAL_RAID;
+    }
+    if (goal == GOAL_NONE && load) goal = GOAL_HOME;
+  }
+  if (goal != GOAL_RAID && b->in_nest == 2 && b->raided && !r->shut && rng_f(&bot->rng) < 0.9f) goal = GOAL_RAID;  // finish the job
+  bot->goal = goal;
+
+  v3 to = b->p;
+  if (goal == GOAL_HOME) {
+    to = home < 4.0f ? nest : follow(w, w->home[me], b->p, &hop);
+  } else if (goal == GOAL_RAID) {
+    v3 n = w->def->nest[!me];
+    to = dist2(n, b->p) < 4.0f ? n : follow(w, w->home[!me], b->p, &hop);
+  } else if (goal == GOAL_HUNT) {
+    to = add(r->p, mul(r->v, hm_min(dist2(r->p, b->p) / 11.0f, 0.8f)));
+    attack = true;
+  } else if (goal == GOAL_NUT) {
+    // Get behind the walnut as seen from home, then push through it.
+    v3 n = add(g->nut.p, mul(g->nut.v, 0.15f));
+    float dx = nest.x - n.x, dy = nest.y - n.y, l = len2d(dx, dy) + 1e-3f;
+    dx /= l, dy /= l;
+    float bx = b->p.x - n.x, by = b->p.y - n.y, along = bx * dx + by * dy, side = bx * dy - by * dx;
+    if (along < -0.4f && hm_abs(side) < 0.55f - along * 0.25f) {
+      to = V(n.x + dx * 2.0f - dy * side * -1.6f, n.y + dy * 2.0f + dx * side * -1.6f, b->p.z);  // push, correcting sideways drift
+      if (l > 5.0f && hm_abs(side) < 0.12f && along < -1.0f) attack = true;
+    } else {
+      float s = side >= 0 ? 1.0f : -1.0f;
+      to = along > -0.4f && hm_abs(side) < 1.7f ? V(n.x + dy * s * 2.2f - dx * 1.2f, n.y - dx * s * 2.2f - dy * 1.2f, b->p.z)
+                                                : V(n.x - dx * 1.8f, n.y - dy * 1.8f, b->p.z);
+    }
+  } else if (goal >= 0) {
+    const Item *s = &g->item[goal];
+    to = s->perch && dist2(s->p, b->p) > 1.0f ? follow(w, w->climb[s->perch - 1], b->p, &hop) : s->p;
+  } else {
+    to = V(rng_range(&bot->rng, w->def->x0, w->def->x1), rng_range(&bot->rng, w->def->y0, w->def->y1), 0);
   }
 
-  bool jump;
-  float clear = 0;
-  int d = steer(g, b, goal, 0.3f + 0.7f * st->caution, &jump, &clear);
+  int d;
+  float gx = to.x - b->p.x, gy = to.y - b->p.y, gl = len2d(gx, gy) + 1e-3f;
+  bool climbing = goal >= 0 && goal < MAX_ITEMS && g->item[goal].perch;
+  if (climbing || hop) {  // trust the path: it already avoids edges and knows where to hop
+    float ax = gx / gl * 7.0f - b->v.x * 0.8f, ay = gy / gl * 7.0f - b->v.y * 0.8f;
+    d = 1;
+    for (int k = 2; k <= 16; k++)
+      if (ax * DIR_X[k] + ay * DIR_Y[k] > ax * DIR_X[d] + ay * DIR_Y[d]) d = k;
+    jump = hop && b->on_ground > 0 && (b->v.x * gx + b->v.y * gy) / gl > 1.5f;
+  } else {
+    d = steer(g, b, to, care, &jump, &clear);
+  }
+
   // Wedged against something: go around for a moment.
-  bot->stuck = speed < 0.8f && !b->in_nest ? bot->stuck + 1 : 0;
-  if (bot->stuck > 8) bot->stuck = 0, bot->detour = 6 + rng_int(&bot->rng, 8), bot->detour_dir = 1 + rng_int(&bot->rng, 16);
+  bot->stuck = len2d(b->v.x, b->v.y) < 0.8f && !b->in_nest ? bot->stuck + 1 : 0;
+  if (bot->stuck > 8) bot->stuck = 0, bot->detour = 5 + rng_int(&bot->rng, 7), bot->detour_dir = 1 + rng_int(&bot->rng, 16);
   if (bot->detour > 0) bot->detour--, d = bot->detour_dir, jump = true;
 
   uint32_t in = (uint32_t)d | (jump ? IN_JUMP : 0);
-  float gx = goal.x - b->p.x, gy = goal.y - b->p.y, gl = len2d(gx, gy) + 1e-3f, aim = (gx * DIR_X[d] + gy * DIR_Y[d]) / gl;
-  if (!b->dash_cd && aim > 0.95f) {
+  float aim = (gx * DIR_X[d] + gy * DIR_Y[d]) / gl;
+  if (!b->dash_cd && aim > 0.95f && !climbing) {
     if (attack && gl < 4.5f) in |= IN_DASH;
-    if (!attack && gl > 7.0f && clear > 3.0f && st->caution > 0.5f) in |= IN_DASH;
+    if (!attack && goal != GOAL_NUT && gl > 7.0f && clear > 3.0f && st->caution > 0.5f) in |= IN_DASH;
   }
   return in;
 }

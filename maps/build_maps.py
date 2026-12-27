@@ -10,7 +10,7 @@ import json, math, os, sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ORDER = ["board", "coasters", "books", "sill", "tin", "desk"]
+ORDER = ["board", "coasters", "tray", "shelf", "nutball", "sill", "tin", "desk"]
 
 
 def rot(deg):
@@ -27,7 +27,7 @@ def prop_rot(p):
 
 
 def solids(models, m):
-    """World-space collision shapes of a map: list of (kind, r, c, R, h, prop index)."""
+    """World-space collision shapes of a map: list of (kind, r, c, R, h, prop index, bounce)."""
     out = []
     for i, p in enumerate(m["props"]):
         if "at" not in p:
@@ -39,19 +39,21 @@ def solids(models, m):
             if kind == "box":
                 h = np.array(s["size"], float) / 2
                 r = min(r, h.min() * 0.95)
-                out.append(("BOX", r, c, R @ rot(s.get("rot", [0, 0, 0])), h - r, i))
+                out.append(("BOX", r, c, R @ rot(s.get("rot", [0, 0, 0])), h - r, i, s.get("bounce", 0)))
             elif kind == "cyl":
                 assert abs(R[2, 2] - 1) < 1e-9, f"{p['model']}: cylinders must stay upright"
                 r = min(r, s["height"] / 2 * 0.95, s["radius"] * 0.95)
-                out.append(("CYL", r, c, np.eye(3), np.array([s["radius"] - r, 0, s["height"] / 2 - r]), i))
+                out.append(("CYL", r, c, np.eye(3), np.array([s["radius"] - r, 0, s["height"] / 2 - r]), i, s.get("bounce", 0)))
+            elif kind == "ball":
+                out.append(("CYL", s["radius"], c, np.eye(3), np.zeros(3), i, 0))
             elif kind == "cap":
                 b = at + R @ np.array(s["end"], float)
                 A = np.eye(3)
                 A[:, 0] = b - c
-                out.append(("CAP", s["radius"], c, A, np.zeros(3), i))
+                out.append(("CAP", s["radius"], c, A, np.zeros(3), i, 0))
             elif kind == "ring":
                 assert abs(R[2, 2] - 1) < 1e-9
-                out.append(("RING", s["tube"], c, np.eye(3), np.array([s["radius"], 0, 0]), i))
+                out.append(("RING", s["tube"], c, np.eye(3), np.array([s["radius"], 0, 0]), i, 0))
             else:
                 raise ValueError(kind)
     return out
@@ -67,7 +69,7 @@ def mirrored(m):
             r = p.get("rot", 0)
             r = r if isinstance(r, list) else [0, 0, r]
             q["at"] = [-p["at"][0]] + p["at"][1:]
-            q["rot"] = [r[0], -r[1], -r[2]]
+            q["rot"] = [r[0], r[1], 180 - r[2]]  # right for every prop whose own left and right sides match, which all do
             q["twin"] = True
             if isinstance(p["mirror"], str):
                 q["model"] = p["mirror"]  # same collision, different looks
@@ -95,18 +97,21 @@ def emit():
         models, m = load(name)
         S = solids(models, m)
         out.append(f"static const Solid SOLIDS_{name.upper()}[] = {{")
-        for kind, r, c, R, h, i in S:
-            out.append(f"    {{SOLID_{kind}, {f32(r)}, {vec(c)}, {vec(R[:, 0])}, {vec(R[:, 1])}, {vec(R[:, 2])}, {vec(h)}}},  // {m['props'][i]['model']}")
+        for kind, r, c, R, h, i, bounce in S:
+            out.append(f"    {{SOLID_{kind}, {f32(bounce)}, {f32(r)}, {vec(c)}, {vec(R[:, 0])}, {vec(R[:, 1])}, {vec(R[:, 2])}, {vec(h)}}},  // {m['props'][i]['model']}")
         out.append("};")
         zones = m.get("seed_zones", [])
         out.append(f"static const float ZONES_{name.upper()}[][4] = {{{', '.join(vec(z) for z in zones) or '{0}'}}};")
+        perches = m.get("perches", [])
+        assert len(perches) <= 8
+        out.append(f"static const float PERCHES_{name.upper()}[][2] = {{{', '.join(vec(z[:2]) for z in perches) or '{0}'}}};")
         n = m.get("nests", [])
         start = m["start"]
         rows.append(f"""    [MAP_{name.upper()}] = {{
         .name = "{name}", .x0 = {f32(m['bounds'][0])}, .y0 = {f32(m['bounds'][1])}, .x1 = {f32(m['bounds'][2])}, .y1 = {f32(m['bounds'][3])}, .kill_z = {f32(m.get('kill_z', -5))},
-        .solids = SOLIDS_{name.upper()}, .n_solids = {len(S)}, .zones = ZONES_{name.upper()}, .n_zones = {len(zones)},
+        .solids = SOLIDS_{name.upper()}, .n_solids = {len(S)}, .zones = ZONES_{name.upper()}, .n_zones = {len(zones)}, .perches = PERCHES_{name.upper()}, .n_perches = {len(perches)},
         .nest = {{{vec(n[0] if n else [0, 0, 0])}, {vec(n[1] if len(n) > 1 else n[0] if n else [0, 0, 0])}}}, .nest_r = {f32(m.get('nest_r', 0))},
-        .start = {{{vec(start[0])}, {vec(start[-1])}}}, .gold = {vec(m.get('gold', [0, 0, 0]))}, .mirror = {int(bool(m.get('symmetric')))},
+        .start = {{{vec(start[0])}, {vec(start[-1])}}}, .nut = {vec(m.get('nut', [0, 0, 0]))}, .nut_spread = {f32(m.get('nut_spread', 0))}, .mirror = {int(bool(m.get('symmetric')))},
     }},""")
         print(f"{name:9} {len(m['props']):3} props {len(S):3} solids")
     out += ["", "static const MapDef MAPS[MAP_COUNT] = {"] + rows + ["};", ""]

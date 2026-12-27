@@ -4,6 +4,6 @@
   {"model": "coaster", "at": [8, 0, 0], "mirror": true},
   {"model": "coaster", "at": [4.6, 5.8, 0], "mirror": true},
   {"model": "coaster", "at": [4.6, -5.8, 0], "mirror": true},
-  {"model": "plank", "at": [4, 0, 0], "mirror": true},
-  {"model": "plank", "at": [6.3, 2.9, 0], "rot": 120, "mirror": true}
+  {"model": "ruler_plank", "at": [4, 0, 0], "mirror": true},
+  {"model": "ruler_plank", "at": [6.3, 2.9, 0], "rot": 120, "mirror": true}
  ]}

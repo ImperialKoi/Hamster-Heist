@@ -5,13 +5,14 @@
 
 typedef enum {
   SOLID_BOX,   // any orientation: books, rulers, ramps, blocks, the desk itself
-  SOLID_CYL,   // upright cylinder: mugs, tape rolls, coasters, tins
+  SOLID_CYL,   // upright cylinder: mugs, pots, coasters, tins. With radius and height 0 it is a ball of radius r
   SOLID_CAP,   // capsule between two points: pencils
   SOLID_RING,  // flat torus: rims of lids and plates
 } SolidKind;
 
 typedef struct {
   int kind;
+  float bounce;   // launch speed when landed on (gumdrops), 0 = ordinary
   float r;        // rounding radius (capsule, ring: tube radius)
   v3 c;           // centre (capsule: one end)
   v3 ax, ay, az;  // box: unit axes. Capsule: ax = vector to the other end

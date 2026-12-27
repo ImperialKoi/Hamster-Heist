@@ -1,0 +1,10 @@
+{"title": "Snack Tray", "bounds": [-11, -7, 11, 7], "start": [[-8.2, 0, 0]], "nests": [[-8.2, 0, 0]], "nest_r": 1.9, "seed_zones": [[-5, -6.5, 10.5, 6.5]],
+ "props": [
+  {"model": "tray", "at": [0, 0, 0]},
+  {"model": "matchbox", "at": [-8.2, 0, 0]},
+  {"model": "candle", "at": [5.5, 3.2, 0]},
+  {"model": "block", "at": [0.5, -3.4, 0], "rot": 25},
+  {"model": "pencil", "at": [2, 1.5, 0], "rot": 65},
+  {"model": "cards", "at": [7.5, -3.6, 0], "rot": -15},
+  {"model": "spool", "at": [-2.5, 4.2, 0]}
+ ]}
