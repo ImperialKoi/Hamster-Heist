@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>hamster test</title>
+<style>body{margin:0;background:#111;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Hamster, COATS, loadHamster } from '../js/hamster.js';
+await loadHamster('../assets/hamster.glb');
+const r = new THREE.WebGLRenderer({ antialias: true });
+r.setSize(innerWidth, innerHeight); r.setPixelRatio(devicePixelRatio); document.body.append(r.domElement);
+r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.25; r.shadowMap.enabled = true;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#1a1d27');
+scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.35;
+const lamp = new THREE.SpotLight('#ffd9a8', 220, 0, 0.6, 0.6); lamp.position.set(-4, 7, 4); lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.bias = -0.0004; lamp.shadow.normalBias = 0.01; scene.add(lamp, lamp.target);
+const moon = new THREE.DirectionalLight('#8fb0ff', 1.1); moon.position.set(5, 4, -5); scene.add(moon);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: '#8a6242', roughness: 0.6 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.5; floor.receiveShadow = true; scene.add(floor);
+const names = Object.keys(COATS), hs = [];
+names.forEach((n, i) => { const h = new Hamster(COATS[n]); const g = new THREE.Group(); g.add(h.group); g.position.x = (i - 2) * 1.15; g.rotation.y = 0.35 - i * 0.18; scene.add(g); hs.push(h);
+  if (i % 2 === 0) { const ball = new THREE.Mesh(new THREE.SphereGeometry(0.5, 64, 48), new THREE.MeshPhysicalMaterial({ color: '#dff1ff', transparent: true, opacity: 0.12, roughness: 0.03, clearcoat: 1, side: THREE.FrontSide, depthWrite: false })); g.add(ball); } });
+const cam = new THREE.PerspectiveCamera(24, innerWidth / innerHeight, 0.05, 100);
+window.view = (x, y, z, tx, ty, tz) => { cam.position.set(x, y, z); cam.lookAt(tx, ty, tz); };
+view(0, 1.1, 8.2, 0, -0.1, 0);
+window.frame = (t, speed) => { hs.forEach((h, i) => { for (let k = 0; k < 40; k++) h.update(1 / 60 * (k ? 1 : t), speed, i / 4); }); r.render(scene, cam); };
+frame(0.3, 6); window.info = () => r.info.render; window.ready = true;
+</script>
