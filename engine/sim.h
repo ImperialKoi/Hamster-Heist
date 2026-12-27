@@ -120,6 +120,8 @@ typedef struct {
   uint16_t home[2][GH_MAX][GW_MAX];          // travel distance to each nest in 1/8 units, FAR if there is no way
   uint16_t climb[MAX_PERCHES][GH_MAX][GW_MAX];  // the same to each perch
   v3 perch[MAX_PERCHES];
+  v3 gum[8];                                 // where the gumdrops are
+  int n_gums;
 } World;
 extern World WORLDS[MAP_COUNT];
 void worlds_init(void);

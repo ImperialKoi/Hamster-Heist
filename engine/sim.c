@@ -123,6 +123,8 @@ static void world_init(World *w, const MapDef *m) {
   w->gw = 2 * hx + 1;
   w->gh = 2 * hy + 1;
   if (w->gw > GW_MAX || w->gh > GH_MAX) __builtin_trap();
+  for (int k = 0; k < m->n_solids; k++)
+    if (m->solids[k].bounce > 0.0f) w->gum[w->n_gums++] = m->solids[k].c;
 
   for (int k = 0; k < m->n_solids; k++) {
     v3 lo, hi;
