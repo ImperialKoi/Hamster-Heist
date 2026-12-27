@@ -71,7 +71,7 @@
 #define CAT_AIM_SPEED 7.5f
 
 #define OVERTIME_SECONDS 30
-#define SEED_BACK 30            // ticks between new seeds
+#define SEED_BACK 30            // ticks between new seeds, or heaps x 3
 #define BERRY_BACK 300          // a picked berry grows back elsewhere after 5 s
 
 // ----------------------------------------------------------------------------------------------------------------- maps
@@ -147,6 +147,7 @@ typedef struct {
   uint8_t map, players, flags;
   uint8_t need[KINDS];  // the shopping list. The round ends as soon as someone has all of it
   uint8_t lying[KINDS]; // how many of each lie around at once
+  uint8_t clump;        // seeds land in heaps of this many: something to race for
   uint16_t seconds;     // until sunrise
 } StageDef;
 #define STAGE_COUNT 8

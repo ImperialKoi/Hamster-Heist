@@ -11,14 +11,14 @@ const float DIR_Y[17] = {0, 0, 0.38268343f, 0.70710678f, 0.92387953f, 1, 0.92387
 
 //                                                                                  need: seeds, berries, walnuts
 const StageDef STAGES[STAGE_COUNT] = {
-    {.name = "roll", .map = MAP_BOARD, .players = 1, .flags = ST_TOUCH | ST_SINGLE, .need = {8}, .lying = {1}, .seconds = 30},
-    {.name = "edges", .map = MAP_COASTERS, .players = 1, .flags = ST_TOUCH, .need = {10}, .lying = {3}, .seconds = 45},
-    {.name = "stash", .map = MAP_TRAY, .players = 1, .flags = 0, .need = {12}, .lying = {12}, .seconds = 60},
-    {.name = "climb", .map = MAP_SHELF, .players = 1, .flags = 0, .need = {0, 3}, .lying = {0, 2}, .seconds = 60},
-    {.name = "nutball", .map = MAP_NUTBALL, .players = 1, .flags = 0, .need = {0, 0, 2}, .lying = {0, 0, 1}, .seconds = 60},
-    {.name = "cat", .map = MAP_SILL, .players = 1, .flags = ST_CAT, .need = {10, 2}, .lying = {10, 2}, .seconds = 75},
-    {.name = "rival", .map = MAP_TIN, .players = 2, .flags = ST_RAID | ST_OVERTIME, .need = {12}, .lying = {10}, .seconds = 75},
-    {.name = "desk", .map = MAP_DESK, .players = 2, .flags = ST_CAT | ST_RAID | ST_OVERTIME, .need = {12, 3, 1}, .lying = {16, 3, 1}, .seconds = 180},
+    {.name = "roll", .map = MAP_BOARD, .players = 1, .flags = ST_TOUCH | ST_SINGLE, .need = {8}, .lying = {1}, .clump = 1, .seconds = 30},
+    {.name = "edges", .map = MAP_COASTERS, .players = 1, .flags = ST_TOUCH, .need = {10}, .lying = {3}, .clump = 1, .seconds = 45},
+    {.name = "stash", .map = MAP_TRAY, .players = 1, .flags = 0, .need = {12}, .lying = {12}, .clump = 3, .seconds = 60},
+    {.name = "climb", .map = MAP_SHELF, .players = 1, .flags = 0, .need = {0, 3}, .lying = {0, 2}, .clump = 1, .seconds = 60},
+    {.name = "nutball", .map = MAP_NUTBALL, .players = 1, .flags = 0, .need = {0, 0, 2}, .lying = {0, 0, 1}, .clump = 1, .seconds = 60},
+    {.name = "cat", .map = MAP_SILL, .players = 1, .flags = ST_CAT, .need = {10, 2}, .lying = {10, 2}, .clump = 2, .seconds = 75},
+    {.name = "rival", .map = MAP_TIN, .players = 2, .flags = ST_RAID | ST_OVERTIME, .need = {12}, .lying = {12}, .clump = 4, .seconds = 75},
+    {.name = "desk", .map = MAP_DESK, .players = 2, .flags = ST_CAT | ST_RAID | ST_OVERTIME, .need = {12, 3, 1}, .lying = {16, 3, 1}, .clump = 4, .seconds = 180},
 };
 
 // ------------------------------------------------------------------------------------------------------------ map tables
@@ -114,10 +114,12 @@ static void nearest_stand(const World *w, v3 p, int *x, int *y) {
 static void world_init(World *w, const MapDef *m) {
   memset(w, 0, sizeof *w);
   w->def = m;
-  w->gx = m->x0 - 2.0f;
-  w->gy = m->y0 - 2.0f;
-  w->gw = (int)((m->x1 - m->x0 + 4.0f) / G + 0.5f) + 1;
-  w->gh = (int)((m->y1 - m->y0 + 4.0f) / G + 0.5f) + 1;
+  // Centred on the map, so that mirrored maps get mirrored tables.
+  int hx = (int)((m->x1 - m->x0) * 0.5f / G + 0.99f) + 4, hy = (int)((m->y1 - m->y0) * 0.5f / G + 0.99f) + 4;
+  w->gx = (m->x0 + m->x1) * 0.5f - (float)hx * G;
+  w->gy = (m->y0 + m->y1) * 0.5f - (float)hy * G;
+  w->gw = 2 * hx + 1;
+  w->gh = 2 * hy + 1;
   if (w->gw > GW_MAX || w->gh > GH_MAX) __builtin_trap();
 
   for (int k = 0; k < m->n_solids; k++) {
@@ -250,6 +252,21 @@ static v3 fresh_spot(Game *g) {
   return jitter(g, best);
 }
 
+// Drops a heap of seeds around one fresh spot.
+static void drop_seeds(Game *g, int wake) {
+  const World *w = g->w;
+  v3 at = fresh_spot(g);
+  add_item(g, SEED, at, add(at, V(0, 0, 6)), wake);
+  for (int k = 1; k < g->st->clump; k++) {
+    float s, c;
+    hm_sincos(((float)k + rng_f(&g->rng) * 0.6f) / (float)(g->st->clump - 1), &s, &c);
+    v3 p = grid_point(w, w->near_can[grid_y(w, at.y + s * 0.9f)][grid_x(w, at.x + c * 0.9f)]);
+    p.x += rng_range(&g->rng, -0.2f, 0.2f);
+    p.y += rng_range(&g->rng, -0.2f, 0.2f);
+    add_item(g, SEED, p, add(p, V(0, 0, 6)), wake + (wake ? 4 * k : 0));
+  }
+}
+
 static void grow_berry(Game *g, int wake) {
   const World *w = g->w;
   int open[MAX_PERCHES], n = 0;
@@ -333,6 +350,11 @@ static Contact collide(const World *w, v3 *p, v3 *v, float radius, float bounce)
     }
     if (deepest <= 1e-5f) break;
     *p = add(*p, mul(bn, deepest));
+    if (launch > 0.0f && bn.z > 0.1f) {  // a gumdrop: up you go, keeping your sideways speed
+      v->z = launch;
+      c.boing = true;
+      return c;
+    }
     float vn = dot(*v, bn);
     bool floor = bn.z > 0.55f;
     if (vn < 0.0f) {
@@ -340,11 +362,6 @@ static Contact collide(const World *w, v3 *p, v3 *v, float radius, float bounce)
       *v = sub(*v, mul(bn, vn * (1.0f + e)));
       if (floor) c.floor_hit = hm_max(c.floor_hit, -vn);
       else c.wall_hit = hm_max(c.wall_hit, -vn);
-    }
-    if (launch > 0.0f && bn.z > 0.35f) {
-      v->z = launch;
-      c.boing = true;
-      return c;
     }
     if (floor) c.floor = true, c.normal = bn;
   }
@@ -513,26 +530,35 @@ static void nut_tick(Game *g) {
   if (n->on_ground) n->v = sub(n->v, mul(n->v, NUT_DRAG * DT));
   n->v.z -= GRAVITY * DT;
   n->p = add(n->p, mul(n->v, DT));
+  // Both hamsters push against the same walnut state and their effects are added up, so neither side goes first.
+  v3 p0 = n->p, v0 = n->v, dp = {0}, dv = {0};
+  float hardest = 0.0f;
+  int touched = -1;
   for (int i = 0; i < g->n_players; i++) {
     Ball *b = &g->b[i];
     if (b->respawn > 0) continue;
-    v3 d, before = n->v;
-    float closing = sphere_hit(&b->p, &b->v, BALL_R, ball_mass(b), &n->p, &n->v, NUT_R, NUT_MASS, 0.3f, &d);
+    v3 d, p = p0, v = v0;
+    float closing = sphere_hit(&b->p, &b->v, BALL_R, ball_mass(b), &p, &v, NUT_R, NUT_MASS, 0.3f, &d);
     if (closing == 0.0f) continue;
     // Grip between ball and shell: the nut tends to go where the hamster is going, not just away from it.
-    v3 slip = sub(sub(n->v, b->v), mul(d, dot(sub(n->v, b->v), d)));
-    n->v = sub(n->v, mul(slip, 0.08f));
-    float in = -dot(before, d);
+    v3 slip = sub(sub(v, b->v), mul(d, dot(sub(v, b->v), d)));
+    v = sub(v, mul(slip, 0.08f));
+    float in = -dot(v0, d);
     if (n->last == !i && in > NUT_BEAN) rammed(g, i, in, -d.x, -d.y, false);
     if (b->dash_t > 0 && closing > 3.0f) {
-      n->v.x += d.x * NUT_KICK;
-      n->v.y += d.y * NUT_KICK;
-      n->v.z += 1.5f;
+      v.x += d.x * NUT_KICK;
+      v.y += d.y * NUT_KICK;
+      v.z += 1.5f;
       b->dash_t = 0;
     }
-    n->last = (int16_t)i;
-    if (closing > 1.5f) g->tot[i].nut_hits++, event(g, EV_NUT_HIT, i, (int)(closing * 10.0f), n->p);
+    if (closing > hardest || (closing == hardest && (g->tick & 1))) hardest = closing, touched = i;
+    if (closing > 1.5f) g->tot[i].nut_hits++, event(g, EV_NUT_HIT, i, (int)(closing * 10.0f), p);
+    dp = add(dp, sub(p, p0));
+    dv = add(dv, sub(v, v0));
   }
+  n->p = add(p0, dp);
+  n->v = add(v0, dv);
+  if (touched >= 0) n->last = (int16_t)touched;
   Contact c = collide(w, &n->p, &n->v, NUT_R, NUT_BOUNCE);
   n->on_ground = c.floor;
   if (n->p.z < w->def->kill_z) {
@@ -591,10 +617,9 @@ static void items_tick(Game *g) {
     else g->b[who].cheeks[kind]++;
   }
   if (g->seed_t > 0) g->seed_t--;
-  if (seeds < lying[SEED] && !g->seed_t) {
-    v3 p = fresh_spot(g);
-    add_item(g, SEED, p, add(p, V(0, 0, 6)), touch ? 0 : 20);
-    g->seed_t = (g->st->flags & ST_SINGLE) ? 0 : SEED_BACK;
+  if (seeds + g->st->clump <= lying[SEED] && !g->seed_t) {
+    drop_seeds(g, touch ? 0 : 20);
+    g->seed_t = (g->st->flags & ST_SINGLE) ? 0 : g->st->clump > 1 ? SEED_BACK * 3 : SEED_BACK;
   }
   if (g->berry_t > 0) g->berry_t--;
   if (growing < lying[BERRY] && !g->berry_t) grow_berry(g, 20);
@@ -718,10 +743,7 @@ void game_init(Game *g, int stage, uint64_t seed) {
   g->winner = -1;
   for (int i = 0; i < 2; i++) place(g, i);
   if (g->n_players == 1) g->b[1].respawn = 32767, g->b[1].p = V(0, 0, -100);
-  for (int i = 0; i < g->st->lying[SEED]; i++) {
-    v3 p = fresh_spot(g);
-    add_item(g, SEED, p, p, 0);
-  }
+  for (int i = 0; i < g->st->lying[SEED]; i += g->st->clump) drop_seeds(g, 0);
   for (int i = 0; i < g->st->lying[BERRY]; i++) grow_berry(g, 0);
   if (g->st->lying[NUT]) g->nut = (Nut){.p = add(g->w->def->nut, V(0, rng_range(&g->rng, -1.0f, 1.0f) * g->w->def->nut_spread, NUT_R + 0.02f)), .live = 1, .last = -1};
   g->cat_t = CAT_FIRST;

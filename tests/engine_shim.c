@@ -1,4 +1,4 @@
-// The engine as a DLL for tests/*.py.
+// The engine as a DLL for tests/*.py, which read and write the Game struct directly (see eng.py).
 #include <stdlib.h>
 #include <string.h>
 #include "../engine/bots.h"
@@ -9,22 +9,18 @@ API Game *e_new(int stage, unsigned long long seed) { Game *g = calloc(1, sizeof
 API void e_free(Game *g) { free(g); }
 API void e_tick(Game *g, unsigned a, unsigned b) { game_tick(g, a, b); }
 API unsigned long long e_hash(const Game *g) { return game_hash(g); }
-// out: tick, phase, winner, then per ball x y z vx vy vz load full respawn ground stun dash_cd
-API void e_state(const Game *g, float *o) {
-  *o++ = (float)g->tick; *o++ = g->phase; *o++ = g->winner;
-  for (int i = 0; i < 2; i++) { const Ball *b = &g->b[i];
-    *o++ = b->p.x; *o++ = b->p.y; *o++ = b->p.z; *o++ = b->v.x; *o++ = b->v.y; *o++ = b->v.z; *o++ = weight(b); *o++ = fullness(g, i); *o++ = b->respawn; *o++ = b->on_ground; *o++ = b->stun; *o++ = b->dash_cd; }
-}
-API void e_place(Game *g, int i, float x, float y, float z, float vx, float vy, float vz, int seeds) {
-  g->b[i].p = V(x, y, z); g->b[i].v = V(vx, vy, vz); g->b[i].cheeks[0] = (int16_t)seeds; g->b[i].respawn = 0; g->b[i].on_ground = 0; g->b[i].mercy = 0; }
-API void e_nut(Game *g, float x, float y, float *out) { if (x > -90) { g->nut.p = V(x, y, NUT_R + .02f); g->nut.v = V(0,0,0); g->nut.live = 1; } out[0] = g->nut.p.x; out[1] = g->nut.p.y; out[2] = g->nut.p.z; out[3] = g->nut.v.x; out[4] = g->nut.v.y; out[5] = g->nut.live; }
-API void e_clear(Game *g) { for (int i = 0; i < MAX_ITEMS; i++) g->item[i].kind = 0; }
+API int e_weight(const Game *g, int i) { return weight(&g->b[i]); }
+API int e_fullness(const Game *g, int i) { return fullness(g, i); }
+API int e_perches(int map, float *o) { const World *w = &WORLDS[map]; for (int k = 0; k < w->def->n_perches; k++) *o++ = w->perch[k].x, *o++ = w->perch[k].y, *o++ = w->perch[k].z; return w->def->n_perches; }
+API int e_spots(int map) { return WORLDS[map].n_spots; }
+
+static float field(const uint16_t f[GH_MAX][GW_MAX], int i, int j) { return f[j][i] == FAR ? -1.0f : f[j][i] / 8.0f; }
 API int e_grid(int map, int what, float *out, int *gw, float *gx, float *gy) {  // what: 0 top, 1 can, 2 home0, 3 home1, 4+ climb
   const World *w = &WORLDS[map]; *gw = w->gw; *gx = w->gx; *gy = w->gy;
   for (int j = 0; j < w->gh; j++) for (int i = 0; i < w->gw; i++)
-    out[j * w->gw + i] = what == 0 ? w->top[j][i] : what == 1 ? w->can[j][i] : (what < 4 ? w->home[what - 2] : w->climb[what - 4])[j][i] == FAR ? -1.0f : (what < 4 ? w->home[what - 2] : w->climb[what - 4])[j][i] / 8.0f;
+    out[j * w->gw + i] = what == 0 ? w->top[j][i] : what == 1 ? w->can[j][i] : what < 4 ? field(w->home[what - 2], i, j) : field(w->climb[what - 4], i, j);
   return w->gh; }
-API int e_events(const Game *g, int *o) { for (int i = 0; i < g->n_ev; i++) { o[i * 3] = g->ev[i].type; o[i * 3 + 1] = g->ev[i].who; o[i * 3 + 2] = g->ev[i].n; } return g->n_ev; }
+
 // Whole matches between scripted bots. out per match (64 ints): fullness0 fullness1 winner lead_changes meetings ticks, stored of both, then Totals of both.
 API int e_totals_size(void) { return (int)(sizeof(Totals) / 4); }
 API void e_matches(int stage, int k0, int k1, int n, unsigned long long seed, int *out) {
@@ -42,4 +38,46 @@ API void e_matches(int stage, int k0, int k1, int n, unsigned long long seed, in
     for (int k = 0; k < 3; k++) o[6 + k] = g.b[0].stored[k], o[9 + k] = g.b[1].stored[k];
     memcpy(o + 12, &g.tot[0], sizeof(Totals)); memcpy(o + 12 + sizeof(Totals) / 4, &g.tot[1], sizeof(Totals));
   }
+}
+
+// Random button mashing with every rule checked after every tick. Returns 0, or the number of the broken rule and *when.
+API int e_fuzz(int stage, int n, unsigned long long seed, int *when, long long *ticks) {
+  static Game g;
+  Rng r = rng_make(seed, 5);
+  for (int m = 0; m < n; m++) {
+    game_init(&g, stage, seed + m);
+    uint32_t in[2] = {0, 0};
+    int hold[2] = {0, 0};
+    while (g.phase != G_DONE) {
+      for (int i = 0; i < 2; i++) if (--hold[i] <= 0) in[i] = rng_u32(&r) & 127, hold[i] = 1 + rng_int(&r, 40);
+      game_tick(&g, in[0], in[1]);
+      *when = g.tick; ++*ticks;
+      const MapDef *d = g.w->def;
+      for (int i = 0; i < g.n_players; i++) {
+        const Ball *b = &g.b[i];
+        if (!(len(b->p) < 100.0f) || !(len(b->v) < 60.0f)) return 1;                          // also catches NaN
+        if (b->cheeks[0] < 0 || b->cheeks[1] < 0 || weight(b) > CHEEKS) return 2;
+        for (int k = 0; k < KINDS; k++) if (b->stored[k] < 0 || b->stored[k] > g.st->need[k]) return 3;
+        if (b->respawn == 0 && b->p.z < d->kill_z) return 4;
+        if (b->respawn == 0 && b->on_ground == COYOTE && top_at(g.w, b->p.x, b->p.y) > b->p.z + 0.6f) return 5;  // inside something
+      }
+      int perch[MAX_PERCHES + 1] = {0};
+      for (int i = 0; i < MAX_ITEMS; i++) {
+        const Item *s = &g.item[i];
+        if (!s->kind) continue;
+        if (s->kind > 2 || !(len(s->p) < 100.0f) || s->p.z < d->kill_z || s->wake < 0) return 6;
+        if (s->perch && perch[s->perch]++) return 7;                                          // two berries on one perch
+      }
+      if (g.st->lying[NUT] && g.nut.live && (!(len(g.nut.p) < 100.0f) || !(len(g.nut.v) < 60.0f))) return 8;
+      if (g.n_ev >= MAX_EVENTS) return 9;
+      if (g.tick > (g.st->seconds + OVERTIME_SECONDS) * TICK_HZ) return 10;
+    }
+  }
+  return 0;
+}
+// Ticks per second of the bare engine with steady random input.
+API double e_speed(int stage, int n) {
+  static Game g; long long t = 0; Rng r = rng_make(9, 9);
+  for (int m = 0; m < n; m++) { game_init(&g, stage, m); uint32_t a = 0, b = 0; while (g.phase != G_DONE) { if (g.tick % 30 == 0) a = rng_u32(&r) & 63, b = rng_u32(&r) & 63; game_tick(&g, a, b); t++; } }
+  return (double)t;
 }
