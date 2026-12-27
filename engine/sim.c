@@ -111,6 +111,8 @@ static void nearest_stand(const World *w, v3 p, int *x, int *y) {
     }
 }
 
+static float SIN64[65];  // sine of 0..64 / 256 turns
+
 static void world_init(World *w, const MapDef *m) {
   memset(w, 0, sizeof *w);
   w->def = m;
@@ -190,6 +192,10 @@ static void world_init(World *w, const MapDef *m) {
 }
 
 void worlds_init(void) {
+  for (int i = 0; i <= 64; i++) {
+    float c;
+    hm_sincos((float)i * (1.0f / 256.0f), &SIN64[i], &c);
+  }
   for (int i = 0; i < MAP_COUNT; i++)
     if (MAPS[i].n_solids && !WORLDS[i].def) world_init(&WORLDS[i], &MAPS[i]);
 }
@@ -231,40 +237,46 @@ static v3 jitter(Game *g, v3 p) {
   return p;
 }
 
-// A fresh spot for a seed, away from other items and from both hamsters: the best of a few random tries.
-static v3 fresh_spot(Game *g) {
+// Where the next heap lands: a random spot well away from the last few heaps.
+static v3 next_spot(Game *g) {
   v3 best = {0};
   float best_score = -1.0f;
-  for (int t = 0; t < 5; t++) {
-    v3 p = grid_point(g->w, g->w->spots[rng_int(&g->rng, g->w->n_spots)]);
-    float score = 36.0f;
-    for (int i = 0; i < MAX_ITEMS; i++)
-      if (g->item[i].kind) {
-        v3 d = sub(g->item[i].p, p);
-        score = hm_min(score, dot(d, d));
-      }
-    for (int i = 0; i < g->n_players; i++) {
-      v3 d = sub(g->b[i].p, p);
-      score = hm_min(score, dot(d, d) * 0.6f);
+  for (int t = 0; t < 4; t++) {
+    v3 p = grid_point(g->w, g->w->spots[rng_int(&g->drops, g->w->n_spots)]);
+    float score = 1e6f;
+    for (int i = 0; i < 3 && i < g->n_drops; i++) {
+      v3 d = sub(g->recent[i], p);
+      score = hm_min(score, dot(d, d));
     }
     if (score > best_score) best_score = score, best = p;
   }
-  return jitter(g, best);
+  g->recent[2] = g->recent[1];
+  g->recent[1] = g->recent[0];
+  g->recent[0] = best;
+  return best;
 }
 
-// Drops a heap of seeds around one fresh spot.
 static void drop_seeds(Game *g, int wake) {
   const World *w = g->w;
-  v3 at = fresh_spot(g);
-  add_item(g, SEED, at, add(at, V(0, 0, 6)), wake);
-  for (int k = 1; k < g->st->clump; k++) {
-    float s, c;
-    hm_sincos(((float)k + rng_f(&g->rng) * 0.6f) / (float)(g->st->clump - 1), &s, &c);
-    v3 p = grid_point(w, w->near_can[grid_y(w, at.y + s * 0.9f)][grid_x(w, at.x + c * 0.9f)]);
-    p.x += rng_range(&g->rng, -0.2f, 0.2f);
-    p.y += rng_range(&g->rng, -0.2f, 0.2f);
-    add_item(g, SEED, p, add(p, V(0, 0, 6)), wake + (wake ? 4 * k : 0));
+  int n = g->st->clump;
+  if (g->n_players == 2 && (g->n_drops & 1)) {
+    for (int k = 0; k < n; k++) g->heap[k].x = -g->heap[k].x;  // the same heap again on the other side
+  } else {
+    v3 at = next_spot(g);
+    for (int k = 0; k < n; k++) {
+      v3 p = at;
+      if (k) {
+        float s, c;
+        hm_sincos(((float)k + rng_f(&g->drops) * 0.6f) / (float)(n - 1), &s, &c);
+        p = grid_point(w, w->near_can[grid_y(w, at.y + s * 0.9f)][grid_x(w, at.x + c * 0.9f)]);
+      }
+      p.x += rng_range(&g->drops, -0.18f, 0.18f);
+      p.y += rng_range(&g->drops, -0.18f, 0.18f);
+      g->heap[k] = p;
+    }
   }
+  g->n_drops++;
+  for (int k = 0; k < n; k++) add_item(g, SEED, g->heap[k], add(g->heap[k], V(0, 0, 9)), wake + (wake ? 5 * k : 0));
 }
 
 static void grow_berry(Game *g, int wake) {
@@ -276,8 +288,8 @@ static void grow_berry(Game *g, int wake) {
     if (!taken) open[n++] = k;
   }
   if (!n) return;
-  int k = open[rng_int(&g->rng, n)];
-  Item *it = add_item(g, BERRY, w->perch[k], add(w->perch[k], V(0, 0, 6)), wake);
+  int k = open[rng_int(&g->drops, n)];
+  Item *it = add_item(g, BERRY, w->perch[k], add(w->perch[k], V(0, 0, 9)), wake);
   if (it) it->perch = (int16_t)(k + 1);
 }
 
@@ -306,7 +318,6 @@ static int spill(Game *g, int i, int n, float dx, float dy) {
     out += kind == BERRY ? BERRY_WEIGHT : 1;
   }
   g->tot[i].spilled += out;
-  b->mercy = MERCY;
   event(g, EV_SPILL, i, out, b->p);
   return out;
 }
@@ -324,7 +335,8 @@ static void place(Game *g, int i) {
   b->ground = V(0, 0, 1);
   b->on_ground = COYOTE;
   b->stun = b->dash_t = b->respawn = 0;
-  b->mercy = MERCY;
+  b->face_x = i ? -1.0f : 1.0f;
+  b->face_y = 0.0f;
   b->last_hit = 9999;
 }
 
@@ -351,6 +363,8 @@ static Contact collide(const World *w, v3 *p, v3 *v, float radius, float bounce)
     if (deepest <= 1e-5f) break;
     *p = add(*p, mul(bn, deepest));
     if (launch > 0.0f && bn.z > 0.1f) {  // a gumdrop: up you go, keeping your sideways speed
+      v->x *= BOING_KEEP;
+      v->y *= BOING_KEEP;
       v->z = launch;
       c.boing = true;
       return c;
@@ -385,8 +399,6 @@ static float sphere_hit(v3 *pa, v3 *va, float ra, float ma, v3 *pb, v3 *vb, floa
   return closing;
 }
 
-static float ball_mass(const Ball *b) { return 1.0f + MASS_PER_WEIGHT * (float)weight(b); }
-
 // --------------------------------------------------------------------------------------------------------------- hamsters
 static void fall(Game *g, int i) {
   Ball *b = &g->b[i];
@@ -394,9 +406,22 @@ static void fall(Game *g, int i) {
   if (g->n_players == 2 && b->last_hit < 3 * TICK_HZ) g->tot[!i].knockoffs++;
   event(g, EV_FALL, i, weight(b), b->p);
   g->tot[i].spilled += weight(b);
-  for (; b->cheeks[SEED] > 0; b->cheeks[SEED]--) add_item(g, SEED, fresh_spot(g), b->p, SPILL_FLIGHT * 2);  // back on the desk
+  for (; b->cheeks[SEED] > 0; b->cheeks[SEED]--)  // back on the desk
+    add_item(g, SEED, jitter(g, grid_point(g->w, g->w->spots[rng_int(&g->rng, g->w->n_spots)])), b->p, SPILL_FLIGHT * 2);
   if (b->cheeks[BERRY]) b->cheeks[BERRY] = 0, g->berry_t = 60;                                               // these regrow
   b->respawn = RESPAWN;
+}
+
+// Unit vector of an angle in 1/256 turns. Mirrored angles give exactly mirrored vectors.
+static v3 heading(uint32_t a) {
+  uint32_t r = a & 63;
+  float s = SIN64[r], c = SIN64[64 - r];
+  switch (a >> 6 & 3) {
+    case 0: return V(c, s, 0);
+    case 1: return V(-s, c, 0);
+    case 2: return V(-c, -s, 0);
+    default: return V(s, -c, 0);
+  }
 }
 
 static void ball_tick(Game *g, int i, uint32_t in) {
@@ -409,25 +434,53 @@ static void ball_tick(Game *g, int i, uint32_t in) {
     return;
   }
   if (b->jump_lock > 0) b->jump_lock--;
-  if (b->dash_t > 0) b->dash_t--;
   if (b->dash_cd > 0) b->dash_cd--;
-  if (b->mercy > 0) b->mercy--;
   if (b->last_hit < 9999) b->last_hit++;
   if (b->stun > 0) b->stun--, in = 0;
-  int d = (int)(in & IN_DIR);
-  if (d > 16) d = 0;
 
-  float accel = ROLL_ACCEL * (1.0f - SLOW_PER_WEIGHT * (float)weight(b));
-  v3 dir = V(DIR_X[d], DIR_Y[d], 0);
-  if (b->on_ground == COYOTE) {
+  float accel = ROLL_ACCEL * (1.0f - SLOW_PER_WEIGHT * (float)weight(b)), top = accel / ROLL_DRAG;
+  v3 dir = {0};
+  if (in & IN_MOVE) {
+    dir = heading(in & IN_ANGLE);
+    if (!dashing(b)) b->face_x = dir.x, b->face_y = dir.y;
+  }
+  if ((in & IN_DASH) && !b->dash_cd) {
+    b->dash_t = DASH_REV + DASH_GO + DASH_SKID + 1;
+    b->dash_cd = DASH_COOLDOWN;
+    event(g, EV_REV, i, 0, b->p);
+  }
+  if (b->dash_t > 0 && --b->dash_t == DASH_GO + DASH_SKID) {
+    float speed = DASH_SPEED * (1.0f - 0.5f * SLOW_PER_WEIGHT * (float)weight(b));
+    b->v.x = b->face_x * speed;
+    b->v.y = b->face_y * speed;
+    b->v.z = hm_max(b->v.z, 0.0f);
+    g->tot[i].dashes++;
+    event(g, EV_DASH, i, 0, b->p);
+  }
+  if (b->dash_t > DASH_SKID) dir = V(0, 0, 0);  // no steering while revving up or shooting off
+
+  if (dashing(b)) {
+    // straight on
+  } else if (b->on_ground == COYOTE) {
     dir = sub(dir, mul(b->ground, dot(dir, b->ground)));
-    float drag = b->dash_t > 0 ? ROLL_DRAG * 0.25f : ROLL_DRAG;
-    if (b->dash_t > 0) accel *= 0.5f;
     b->v = add(b->v, mul(dir, accel * DT));
-    b->v = sub(b->v, mul(b->v, drag * DT));
+    b->v = sub(b->v, mul(b->v, ROLL_DRAG * DT));
   } else {
-    b->v.x += dir.x * accel * AIR_CONTROL * DT - b->v.x * AIR_DRAG * DT;
-    b->v.y += dir.y * accel * AIR_CONTROL * DT - b->v.y * AIR_DRAG * DT;
+    float before = len2d(b->v.x, b->v.y), most = before > top ? top + (before - top) * (1.0f - ROLL_DRAG * DT) : top;
+    if (dir.x != 0.0f || dir.y != 0.0f) {
+      b->v.x += (dir.x * accel - b->v.x * ROLL_DRAG) * AIR_CONTROL * DT;
+      b->v.y += (dir.y * accel - b->v.y * ROLL_DRAG) * AIR_CONTROL * DT;
+    }
+    float now = len2d(b->v.x, b->v.y);
+    if (now > most) b->v.x *= most / now, b->v.y *= most / now;
+  }
+  if (b->dash_t > 0 && b->dash_t <= DASH_SKID) {
+    float now = len2d(b->v.x, b->v.y), want = top * DASH_EXIT;
+    if (now > want) {
+      float k = (want + (now - want) * 0.75f) / now;
+      b->v.x *= k;
+      b->v.y *= k;
+    }
   }
   b->v.z -= GRAVITY * DT;
 
@@ -437,22 +490,6 @@ static void ball_tick(Game *g, int i, uint32_t in) {
     b->jump_lock = JUMP_LOCK;
     g->tot[i].jumps++;
     event(g, EV_JUMP, i, 0, b->p);
-  }
-  if ((in & IN_DASH) && !b->dash_cd) {
-    float speed = len2d(b->v.x, b->v.y);
-    float dx = DIR_X[d], dy = DIR_Y[d];
-    if (!d && speed > 0.5f) dx = b->v.x / speed, dy = b->v.y / speed;
-    if (dx != 0.0f || dy != 0.0f) {
-      float along = hm_max(b->v.x * dx + b->v.y * dy, 0.0f);
-      float s = hm_min(along + DASH_V, DASH_MAX);
-      b->v.x = dx * s;
-      b->v.y = dy * s;
-      if (b->v.z < 0.0f) b->v.z *= 0.3f;
-      b->dash_t = DASH_TICKS;
-      b->dash_cd = DASH_COOLDOWN;
-      g->tot[i].dashes++;
-      event(g, EV_DASH, i, 0, b->p);
-    }
   }
   b->p = add(b->p, mul(b->v, DT));
 
@@ -469,41 +506,44 @@ static void ball_tick(Game *g, int i, uint32_t in) {
     b->on_ground--;
   }
   if (c.wall_hit > 2.0f) event(g, EV_WALL, i, (int)(c.wall_hit * 10.0f), b->p);
+  if (c.wall_hit > 5.0f && dashing(b)) b->dash_t = 0;
   if (b->p.z < g->w->def->kill_z) fall(g, i);
 }
 
-// Hamster i was hit at `speed` along (dx, dy), by the rival or by a walnut the rival kicked.
-static void rammed(Game *g, int i, float speed, float dx, float dy, bool dashed) {
+// Hamster i takes a hit along (dx, dy), from the rival's dash or from a walnut the rival kicked: it drops half.
+static void rammed(Game *g, int i, float dx, float dy) {
   Ball *b = &g->b[i];
-  b->last_hit = 0;
-  if (dashed) {
-    b->v.x += dx * DASH_RAM_KICK;
-    b->v.y += dy * DASH_RAM_KICK;
-    b->v.z += DASH_RAM_LIFT;
-    b->stun = DASH_STUN;
-  }
+  b->v = V(b->v.x * 0.3f + dx * HIT_KNOCK, b->v.y * 0.3f + dy * HIT_KNOCK, hm_max(b->v.z, 0.0f) + HIT_LIFT);
+  b->on_ground = b->dash_t = b->last_hit = 0;
+  b->stun = HIT_STUN;
   g->tot[!i].rams++;
   g->tot[i].rammed++;
-  event(g, EV_RAM, !i, (int)(speed * 10.0f), b->p);
-  int load = weight(b);
-  if (b->mercy > 0 || !load || in_zone(g, b->p, i)) return;
-  float share = hm_clamp((speed - RAM_MIN) / (RAM_FULL - RAM_MIN), 0.15f, 1.0f);
-  if (dashed) share = hm_max(share, 0.5f);
-  g->tot[!i].stolen += spill(g, i, (int)((float)load * share + 0.999f), dx, dy);
+  event(g, EV_RAM, !i, weight(b), b->p);
+  if (!in_zone(g, b->p, i)) g->tot[!i].stolen += spill(g, i, (weight(b) + 1) / 2, dx, dy);
 }
 
 static void ball_vs_ball(Game *g) {
   Ball *a = &g->b[0], *b = &g->b[1];
   if (a->respawn > 0 || b->respawn > 0) return;
-  v3 n, va = a->v, vb = b->v;
-  float closing = sphere_hit(&a->p, &a->v, BALL_R, ball_mass(a), &b->p, &b->v, BALL_R, ball_mass(b), BALL_BOUNCE, &n);
+  v3 n;
+  float closing = sphere_hit(&a->p, &a->v, BALL_R, 1.0f, &b->p, &b->v, BALL_R, 1.0f, BALL_BOUNCE, &n);
   if (closing < 1.0f) return;
-  event(g, EV_BUMP, -1, (int)(closing * 10.0f), mul(add(a->p, b->p), 0.5f));
-  // Who hit whom: each side's own speed towards the other, less half of what came back.
-  float to_b = hm_max(dot(va, n), 0.0f), to_a = hm_max(-dot(vb, n), 0.0f);
-  bool da = a->dash_t > 0, db = b->dash_t > 0;
-  if (to_b - 0.5f * to_a > RAM_MIN) rammed(g, 1, to_b, n.x, n.y, da), a->dash_t = 0;
-  if (to_a - 0.5f * to_b > RAM_MIN) rammed(g, 0, to_a, -n.x, -n.y, db), b->dash_t = 0;
+  bool da = dashing(a) && a->face_x * n.x + a->face_y * n.y > 0.3f, db = dashing(b) && b->face_x * n.x + b->face_y * n.y < -0.3f;
+  v3 mid = mul(add(a->p, b->p), 0.5f);
+  if (da && db) {
+    a->dash_t = b->dash_t = 0;
+    event(g, EV_CLASH, -1, (int)(closing * 10.0f), mid);
+  } else if (da) {
+    rammed(g, 1, n.x, n.y);
+    a->v = V(-n.x * HIT_RECOIL, -n.y * HIT_RECOIL, a->v.z);
+    a->dash_t = 0;
+  } else if (db) {
+    rammed(g, 0, -n.x, -n.y);
+    b->v = V(n.x * HIT_RECOIL, n.y * HIT_RECOIL, b->v.z);
+    b->dash_t = 0;
+  } else {
+    event(g, EV_BUMP, -1, (int)(closing * 10.0f), mid);
+  }
 }
 
 // ----------------------------------------------------------------------------------------------------------------- walnut
@@ -538,14 +578,14 @@ static void nut_tick(Game *g) {
     Ball *b = &g->b[i];
     if (b->respawn > 0) continue;
     v3 d, p = p0, v = v0;
-    float closing = sphere_hit(&b->p, &b->v, BALL_R, ball_mass(b), &p, &v, NUT_R, NUT_MASS, 0.3f, &d);
+    float closing = sphere_hit(&b->p, &b->v, BALL_R, 1.0f, &p, &v, NUT_R, NUT_MASS, 0.3f, &d);
     if (closing == 0.0f) continue;
     // Grip between ball and shell: the nut tends to go where the hamster is going, not just away from it.
     v3 slip = sub(sub(v, b->v), mul(d, dot(sub(v, b->v), d)));
     v = sub(v, mul(slip, 0.08f));
     float in = -dot(v0, d);
-    if (n->last == !i && in > NUT_BEAN) rammed(g, i, in, -d.x, -d.y, false);
-    if (b->dash_t > 0 && closing > 3.0f) {
+    if (n->last == !i && in > NUT_BEAN) rammed(g, i, -d.x, -d.y);
+    if (dashing(b) && closing > 3.0f) {
       v.x += d.x * NUT_KICK;
       v.y += d.y * NUT_KICK;
       v.z += 1.5f;
@@ -618,18 +658,25 @@ static void items_tick(Game *g) {
   }
   if (g->seed_t > 0) g->seed_t--;
   if (seeds + g->st->clump <= lying[SEED] && !g->seed_t) {
-    drop_seeds(g, touch ? 0 : 20);
-    g->seed_t = (g->st->flags & ST_SINGLE) ? 0 : g->st->clump > 1 ? SEED_BACK * 3 : SEED_BACK;
+    drop_seeds(g, touch ? 0 : SEED_FALL);
+    g->seed_t = touch ? 0 : SEED_BACK;
   }
   if (g->berry_t > 0) g->berry_t--;
-  if (growing < lying[BERRY] && !g->berry_t) grow_berry(g, 20);
+  if (growing < lying[BERRY] && !g->berry_t) grow_berry(g, 30);
 }
 
 static void nests_tick(Game *g) {
   if (g->w->def->nest_r <= 0) return;
+  if (g->st->flags & ST_RAID) {
+    int lead = fullness(g, 0) - fullness(g, 1);
+    for (int i = 0; i < 2; i++) {
+      Ball *b = &g->b[i];
+      int mine = i ? -lead : lead, open = b->open ? mine > 0 : mine >= RAID_LEAD;
+      if (open != b->open) b->open = (int16_t)open, event(g, EV_OPEN, i, open, g->w->def->nest[i]);
+    }
+  }
   for (int i = 0; i < g->n_players; i++) {
     Ball *b = &g->b[i], *r = &g->b[!i];
-    if (b->shut > 0) b->shut--;
     b->in_nest = b->respawn > 0 ? 0 : in_zone(g, b->p, i) ? 1 : g->n_players == 2 && in_zone(g, b->p, !i) ? 2 : 0;
     if (b->in_nest == 1 && weight(b)) {
       if (++b->store_t >= STORE_TICKS) {
@@ -644,25 +691,22 @@ static void nests_tick(Game *g) {
       b->store_t = 0;
       if (b->in_nest != 1) g->haul[i] = 0;
     }
-    // Nobody home over there? Help yourself.
-    if (b->in_nest == 2 && (g->st->flags & ST_RAID) && !r->shut && b->stun == 0 && (r->respawn > 0 || !in_zone(g, r->p, !i))) {
-      if (++b->raid_t >= RAID_TICKS) {
+    // The rival is well ahead? Help yourself.
+    if (b->in_nest == 2 && r->open && b->stun == 0) {
+      int room = CHEEKS - weight(b), kind = -1;
+      if (needs(g, i, BERRY) && r->stored[BERRY] && room >= BERRY_WEIGHT) kind = BERRY;
+      else if (needs(g, i, SEED) && r->stored[SEED] && room >= 1) kind = SEED;
+      if (kind < 0) b->raid_t = 0;
+      else if (++b->raid_t >= RAID_TICKS * (kind == BERRY ? BERRY_WEIGHT : 1)) {
         b->raid_t = 0;
-        int room = CHEEKS - weight(b), kind = -1;
-        if (needs(g, i, BERRY) && r->stored[BERRY] && room >= BERRY_WEIGHT) kind = BERRY;
-        else if (needs(g, i, SEED) && r->stored[SEED] && room >= 1) kind = SEED;
-        if (kind >= 0) {
-          r->stored[kind]--;
-          b->cheeks[kind]++;
-          b->raided += kind == BERRY ? BERRY_WEIGHT : 1;
-          g->tot[i].raided++;
-          event(g, EV_RAID, i, kind, b->p);
-        }
+        r->stored[kind]--;
+        b->cheeks[kind]++;
+        g->tot[i].raided += kind == BERRY ? BERRY_WEIGHT : 1;
+        event(g, EV_RAID, i, kind, b->p);
       }
     } else {
       b->raid_t = 0;
     }
-    if (b->raided && (b->in_nest != 2 || b->raided >= RAID_MAX)) r->shut = RAID_SHUT, b->raided = 0;
   }
 }
 
@@ -677,31 +721,36 @@ static void cat_tick(Game *g) {
   switch (g->cat_phase) {
     case CAT_REST: {
       if (g->cat_t) return;
-      // Goes for whoever carries the most.
-      int w0 = weight(&g->b[0]), w1 = weight(&g->b[1]);
-      g->cat_target = (int16_t)(g->n_players == 2 && (w1 > w0 || (w1 == w0 && (rng_u32(&g->rng) & 1))));
-      const Ball *b = &g->b[g->cat_target];
-      if (b->respawn > 0) {
-        g->cat_t = 30;
+      // Goes for whoever carries the most. Hamsters at home are safe.
+      int best = -1, most = -1;
+      for (int q = 0; q < g->n_players; q++) {
+        int i = g->n_players == 2 && (g->tick & 1) ? !q : q;
+        const Ball *b = &g->b[i];
+        if (b->respawn == 0 && !in_zone(g, b->p, i) && weight(b) > most) most = weight(b), best = i;
+      }
+      if (best < 0) {
+        g->cat_t = 20;
         return;
       }
+      g->cat_target = (int16_t)best;
       g->cat_phase = CAT_AIMING;
       g->cat_t = CAT_AIM;
-      g->cat_p = V(b->p.x + rng_range(&g->rng, -4.0f, 4.0f), b->p.y + rng_range(&g->rng, -4.0f, 4.0f), 0);
-      event(g, EV_CAT_AIM, g->cat_target, 0, g->cat_p);
+      g->cat_p = g->b[best].p;
+      event(g, EV_CAT_AIM, best, 0, g->cat_p);
       return;
     }
     case CAT_AIMING: {
       const Ball *b = &g->b[g->cat_target];
+      const MapDef *m = g->w->def;
+      if (b->respawn == 0) g->cat_p = b->p;
+      if (g->cat_t) return;
+      // Strike where it will be if it just keeps rolling.
       if (b->respawn == 0) {
-        float dx = b->p.x - g->cat_p.x, dy = b->p.y - g->cat_p.y, l = len2d(dx, dy), step = CAT_AIM_SPEED * DT;
-        float k = l > step ? step / l : 1.0f;
-        g->cat_p.x += dx * k;
-        g->cat_p.y += dy * k;
+        g->cat_p.x = hm_clamp(b->p.x + b->v.x * (CAT_LOCK * DT), m->x0, m->x1);
+        g->cat_p.y = hm_clamp(b->p.y + b->v.y * (CAT_LOCK * DT), m->y0, m->y1);
       }
       float t = top_at(g->w, g->cat_p.x, g->cat_p.y);
       g->cat_p.z = t > NO_TOP ? t : 0.0f;
-      if (g->cat_t) return;
       g->cat_phase = CAT_LOCKED;
       g->cat_t = CAT_LOCK;
       event(g, EV_CAT_LOCK, g->cat_target, 0, g->cat_p);
@@ -721,6 +770,7 @@ static void cat_tick(Game *g) {
         b->v = V(dx / l * 7.0f, dy / l * 7.0f, 7.0f);
         b->on_ground = 0;
         b->stun = CAT_STUN;
+        b->dash_t = 0;
       }
       if (g->nut.live) {
         Nut *n = &g->nut;
@@ -738,6 +788,7 @@ void game_init(Game *g, int stage, uint64_t seed) {
   g->st = &STAGES[stage];
   g->w = &WORLDS[g->st->map];
   g->rng = rng_make(seed, 54);
+  g->drops = rng_make(seed, 55);
   g->n_players = g->st->players;
   g->end_tick = g->st->seconds * TICK_HZ;
   g->winner = -1;
@@ -798,12 +849,12 @@ static uint64_t mix_v(uint64_t h, v3 v) {
 }
 uint64_t game_hash(const Game *g) {
   uint64_t h = 0xCBF29CE484222325ull;
-  h = mix(mix(mix(h, (uint32_t)g->tick), (uint32_t)g->rng.s), (uint32_t)(g->rng.s >> 32));
+  h = mix(mix(mix(h, (uint32_t)g->tick), (uint32_t)g->rng.s), (uint32_t)(g->drops.s >> 32));
   for (int i = 0; i < g->n_players; i++) {
     const Ball *b = &g->b[i];
     h = mix_v(mix_v(h, b->p), b->v);
     h = mix(h, (uint32_t)(b->cheeks[0] + 100 * b->cheeks[1] + 1000 * b->stored[0] + 100000 * b->stored[1] + 1000000 * b->stored[2]));
-    h = mix(h, (uint32_t)(b->dash_cd * 1000 + b->stun));
+    h = mix(h, (uint32_t)(b->dash_cd * 1000 + b->stun + 100000 * b->open));
   }
   for (int i = 0; i < MAX_ITEMS; i++)
     if (g->item[i].kind) h = mix(mix_v(h, g->item[i].p), (uint32_t)(i * 100000 + g->item[i].wake * 4 + g->item[i].kind));

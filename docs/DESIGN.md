@@ -1,74 +1,68 @@
-# Hamster Heist: design (v0, before critique)
+# Hamster Heist: the game and its AI
 
-> Two toy hamsters in capsule balls fight over sunflower seeds on a kid's desk at night.
-> Stuff your cheeks, get home, bank the loot. Get rammed and you spill it.
-> **Objective: have more seeds in your nest than your rival when the 2:00 clock runs out.**
+Two toy hamsters in capsule balls raid a child's desk at night. **Fill your pantry before sunrise.**
+Look and sound: `docs/STYLE.md`. Exact numbers: `engine/sim.h` (rules) and `engine/sim.c` (stage table). This file says *why*.
 
-## 1. Why this game
-| Need | How this meets it |
-|---|---|
-| Clear objective | One number: seeds banked. Visible as a growing pile in each nest. |
-| Fun vs. an AI | Greed against safety. A big haul makes you slow and a target. One good ram flips the match. Not decided by aim or reflexes alone, which an AI would always win. |
-| Really 3D | Momentum, ramps, jumps, book stacks, falling off the desk. |
-| Trainable on a Pi 5 | Small state (two balls, ~20 seeds), cheap sphere physics, small network. |
-| Natural curriculum | Roll -> don't fall -> bank -> dodge the cat -> fight -> full match. People learn it in the same order. |
-| Well-made models | Everyday desk objects (books, mug, pencils, rulers) can be modelled really well from scripts. Only the hamster and the cat are organic, and both are rounded, toy-like shapes. |
+## 1. The goal: a shopping list with three parts
+| Part | On the desk | What it asks of you |
+|---|---|---|
+| Seeds | 20 | **Forage.** Roll over them, carry up to 8 in your cheeks, take them home. More = slower. |
+| Berries | 5 | **Climb.** They grow on perches: the book stack, upturned flowerpots, rulers sticking out over the edge. One fills 2 cheek places. |
+| Walnuts | 2 | **Push.** Too big to carry. Roll or dash it home like a football. One on the desk at a time, both want it. |
 
-## 2. Rules
-Unit = one ball diameter (about 3.5 cm "in reality"), ball radius 0.5. z is up. Physics at 60 Hz.
+- First to finish the list wins at once. Otherwise the fuller pantry at sunrise (3:00) wins. Each part counts a third (1000 points).
+- Tie: overtime, next thing stored wins, a draw after 30 s.
+- You only pick up what your list still needs.
 
-**Rolling.** `dv/dt = a*dir - k*v` on the ground, a = 16, k = 1.78 (top speed 9 u/s, time constant 0.56 s). In the air: 35 % steering, almost no drag. Gravity 25.
-**Jump.** 8 u/s up: 1.28 high, 0.64 s, 5.8 far at full speed. Clears pencils, single books, and a ramming rival.
-**Dash.** +8 u/s in the steering direction, 0.3 s, 2.5 s cooldown. Doubles as attack, escape and gap crossing.
-**Cheeks.** Touch a seed to stuff it. Capacity 12. Each seed: -3 % acceleration/top speed, +6 % mass.
-**Nest.** Inside your own nest one seed is banked every 0.1 s. You can't be made to spill while inside it.
-**Ram.** Being hit faster than 4 u/s spills a share of your seeds, growing with impact speed. Being dashed into spills at least half and stuns for 0.35 s. Spilled seeds scatter 1.5 to 4.5 units and can be picked up by anyone after 0.5 s.
-**Falling off.** You lose everything you carried (it reappears around the desk) and respawn at home after 1.5 s.
-**Golden peanut.** At 0:30, 1:00 and 1:30 on top of the centre book stack. Worth 5, weighs 5.
-**The cat.** Watches whoever carries the most. Every 8 to 14 s a paw hovers over its target (1.2 s, tracking), locks (0.7 s, shadow fixed), slams (radius 1.8). Anyone under it spills everything and is stunned 0.8 s.
-**Feeding frenzy.** Last 25 s: seeds drop much faster.
-**Tie.** Play on for up to 30 s; the next banked seed wins.
+### Everything else there is to do
+- **Dash**: 0.25 s wind-up everyone can see, 4 units straight, then a skid. Makes the rival drop half of what it carries, kicks the walnut,
+  crosses gaps. Two dashes cancel out. Dodge by hopping or sidestepping. It is *not* a faster way to travel (tested: < 20 %).
+- **Raids**: lead by 250 points and your nest pops open. The rival can then help itself (berries first) until the pantries are level.
+  This is the comeback rule: theft alone only levels the score, carrying the loot home is what wins.
+- **Walnut shot**: a walnut kicked at 7+ units/s hits a hamster like a dash.
+- **Gumdrops**: bounce pads, the quick way up to the pots.
+- **The cat**: goes for whoever carries most. The paw hovers, then its shadow stops **where you are heading**. Rolling on gets you hit; brake,
+  turn, or lure it onto your rival. It takes everything, and it also bats the walnut around. Livelier towards sunrise. Safe at home.
+- **Edges**: fall off and you lose your load and 1.5 s.
 
-## 3. Maps = curriculum = campaign
-The AI learns in six stages. Each stage has its own map and adds exactly one idea. People play the same six as a campaign, against the AI's best saved run as a ghost (stages 1-4) or live (5-6).
+### Decisions behind the rules (from the design critique, with simulations)
+- Rolling contact never costs anything, only a dash does: people can't see "faster than 4 units/s".
+- Hop + dash used to be up to 130 % faster than rolling. Air steering now has the same top speed as the ground.
+- New seeds fall in heaps of 4 with a shadow 1 s ahead: something to race for. Without it, two players play solitaire.
+- Drops come from their own random stream: same match seed = same drops for everybody (ghost races). In duels every heap comes twice, mirrored.
+- 256 steering directions for people, 16 for the AI.
+- Not taken over: 2:00 matches and the golden peanut (replaced by the shopping list).
 
-| # | Map | New idea | Objective | Episode |
+## 2. Eight stages = the AI's school and the players' campaign
+Every stage is the same game with a shorter list, its own map and one new idea.
+
+| # | Stage | Map | List | New idea |
 |---|---|---|---|---|
-| 1 | Cutting Board (rimmed board, 16x10) | rolling, stopping | touch 8 seeds, one after another | <= 30 s |
-| 2 | Coasters (islands joined by rulers, no walls, small gaps) | edges, jumping | collect 10 seeds, falls cost time | <= 45 s |
-| 3 | Book Club (terraced books, ramps, nest) | carry weight, banking | bank as many as possible | 60 s |
-| 4 | Windowsill (long, narrow) | the cat | bank as many as possible, don't get swatted | 60 s |
-| 5 | Cookie Tin (small round lid, no walls) | the rival | outscore a rival | 60 s |
-| 6 | **The Desk** (36x22) | everything | **the real game** | 120 s |
+| 1 | First Steps (`roll`) | Cutting Board | touch 8 seeds, one at a time | rolling |
+| 2 | Coaster Hop (`edges`) | Coasters | touch 10 seeds | edges, jumping, dashing over gaps |
+| 3 | Snack Run (`stash`) | Snack Tray | 16 seeds home | cheeks, weight, nest |
+| 4 | Berry Climb (`climb`) | Bookshelf | 3 berries home | climbing, gumdrops |
+| 5 | Nutball (`nutball`) | Game Board | 3 walnuts home | pushing and shooting |
+| 6 | Cat Nap (`cat`) | Windowsill | 10 seeds, 2 berries | the cat |
+| 7 | Cookie Tin (`rival`) | Tin lid | 20 seeds | a rival: dashes and raids |
+| 8 | The Desk (`desk`) | Desk | 20 + 5 + 2 | everything |
 
-The Desk is mirror-symmetric in x (nests left and right, wall at the back, open edge at the front and sides). Player 2 sees a mirrored world, so one network plays both sides.
+## 3. The AI
+- Plays with the same buttons as people. Decides 12 times a second (every 5 ticks); its choice takes effect one decision later.
+- **Reaction time like a person's**: it sees the rival and the cat as they were 2 decisions ago, so 250-333 ms in total.
+- One network for all stages and both sides: hamster 2 sees a mirrored world.
+- PPO with self-play, all in C (`trainer/`). Curriculum: next stage once the current one is mastered, old stages stay in the mix.
+- Duels: against itself, against older versions, against scripted bots.
+- Every 1000th match and every record is saved as a JSON replay.
 
-Maps live in `maps/*.json`, the single source of truth. A script turns them into C tables (collision), Blender reads them to place and bake props, and the browser reads them for effects.
+## 4. The browser game (plan)
+- **Camera**: default is a fixed-angle diorama view that frames both hamsters (W is always "away", no mouse needed). C = chase camera.
+- **Duel** first: the front page starts a match. Opponents are real training snapshots, picked by measured strength about 150 Elo apart, each a
+  hamster with its own name, coat and hat. Auto mode moves you up and down the ladder. The newest snapshot is "today's challenger".
+- **Campaign**: the eight stages against bronze / silver / gold ghosts from the training log. "Evolution race": rounds 1, 1000, 5000 ... as ghosts.
+- **Replay theatre** and **Training lab** (progress, strength over time).
+- Feedback: synthesised sound, hit pause, camera shake, the AI's mood on its face (from its own win estimate), replay of the turning point.
 
-## 4. The AI
-- **Same rules as people**: no hidden speed or strength. Decides 12 times a second and every decision takes effect one step later (83-166 ms reaction time).
-- **Sees** ~120 numbers, not pixels: own motion, cheeks, cooldowns, nest directions, rival motion and load, 8 nearest seeds, seed density in 8 directions, cat state, 24 height probes around it, clock and score.
-- **Acts**: direction (none + 16), jump (2), dash (2).
-- **Network**: 120 -> 128 -> 128 -> 21 action outputs + 1 value. About 36k weights.
-- **Learns** with PPO, written in C, using all 4 Pi cores. Checked against PyTorch on the PC.
-- **Rewards**: seeds banked and lost, small pickup and approach shaping that fades out; in stages 5-6 the score difference and the win.
-- **Self-play** in stages 5-6: 50 % against itself, 35 % against saved older versions (preferring ones it loses to), 15 % against scripted bots. Strength tracked as Elo.
-- **Promotion** to the next stage when a stage's target is met over a window of matches, or its step budget is used up.
-
-## 5. Files the trainer writes
-`runs/<name>/`
-- `ckpt/latest.bin` + snapshots: portable between PC, Kaggle and Pi. Atomic writes, safe to pull the plug.
-- `replays/stageN/round_0012000.json`: every 1000th round.
-- `replays/stageN/best_*.json`: rounds that set a record (fastest, highest score, biggest steal, best comeback).
-- `log.jsonl`, `status.json`: for the dashboard.
-
-A replay stores seed + actions (exact re-simulation), state checksums, and coarse position keyframes, so it can still be played if the engine changes later.
-
-## 6. The browser game
-three.js + the C engine as WebAssembly (same code as the trainer, including the network).
-- Modes: **Duel** (choose an AI rank), **Campaign**, **Replay theatre**, **Training lab** (live charts, replay list).
-- AI ranks are real snapshots from training, from clumsy to champion, each a hamster with its own hat.
-- Keyboard + mouse and gamepad. Chase camera, optional whole-desk camera.
-- Night-time desk: warm lamp (real-time shadows), moonlight and bounce light baked in Blender, cat eyes in the dark.
-- Target: 60 fps at 1440p on an integrated GPU, with automatic quality scaling.
-- Served by a small Python script, on the PC or straight from the Pi.
+## 5. How we know it is good
+`tests/test_engine.py` (rules, symmetry, exploits, fuzz), `tests/fairness.py`, `tests/bot_stats.py` (pace and balance).
+Targets for a match between equals: 1:45-2:30, 3+ lead changes, half-time leader wins 55-70 %, 50 +/- 1.5 % per side.

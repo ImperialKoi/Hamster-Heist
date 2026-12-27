@@ -99,7 +99,7 @@ uint32_t bot_act(Bot *bot, const Game *g, int me) {
   const World *w = g->w;
   if (b->respawn > 0 || b->stun > 0) return 0;
   if (bot->kind == BOT_IDLE) return 0;
-  if (rng_f(&bot->rng) < st->wander) return (uint32_t)rng_int(&bot->rng, 17);
+  if (rng_f(&bot->rng) < st->wander) return in_dir(rng_int(&bot->rng, 17));
   bool has_nest = w->def->nest_r > 0, rival = g->n_players == 2 && r->respawn == 0, hop = false, jump = false, attack = false;
   float clear = 0.0f, care = 0.3f + 0.7f * st->caution;
 
@@ -109,8 +109,13 @@ uint32_t bot_act(Bot *bot, const Game *g, int me) {
     if (l < CAT_R + 1.0f) {
       if (l < 0.1f) dx = 1, dy = 0, l = 1;
       int d = steer(g, b, V(b->p.x + dx / l * 4.0f, b->p.y + dy / l * 4.0f, b->p.z), 1.0f, &jump, &clear);
-      return (uint32_t)d | (jump ? IN_JUMP : 0);
+      return in_dir(d) | (jump ? IN_JUMP : 0);
     }
+  }
+  // Someone is about to ram us: hop over it.
+  if (rival && b->on_ground > 0 && (revving(r) ? r->dash_t < DASH_GO + DASH_SKID + 6 : dashing(r)) && dist2(r->p, b->p) < 4.0f) {
+    float dx = b->p.x - r->p.x, dy = b->p.y - r->p.y;
+    if (dx * r->face_x + dy * r->face_y > 0.8f * len2d(dx, dy) && rng_f(&bot->rng) < 0.5f * st->caution) return in_dir(1 + rng_int(&bot->rng, 16)) | IN_JUMP;
   }
 
   int load = weight(b), left = game_seconds_left(g);
@@ -136,14 +141,13 @@ uint32_t bot_act(Bot *bot, const Game *g, int me) {
       if (c < best) best = c, goal = GOAL_NUT;
     }
     if (rival && r->in_nest != 1 && weight(r) >= st->hunt && weight(r) > load && dist2(r->p, b->p) < 9.0f) goal = GOAL_HUNT;
-    if (rival && st->raid > 0.0f && !r->shut && load <= CHEEKS - RAID_MAX && dist2(r->p, w->def->nest[!me]) > 9.0f &&
+    if (rival && st->raid > 0.0f && r->open && load <= CHEEKS / 2 &&
         ((r->stored[SEED] >= 3 && needs(g, me, SEED)) || (r->stored[BERRY] && needs(g, me, BERRY)))) {
       float c = dist2(w->def->nest[!me], b->p) * (1.4f - 0.9f * st->raid);
-      if (bot->goal == GOAL_RAID || c < best) goal = GOAL_RAID;
+      if (bot->goal == GOAL_RAID || c < best) goal = GOAL_RAID;  // and stay until the cheeks are half full or the lid shuts
     }
     if (goal == GOAL_NONE && load) goal = GOAL_HOME;
   }
-  if (goal != GOAL_RAID && b->in_nest == 2 && b->raided && !r->shut && rng_f(&bot->rng) < 0.9f) goal = GOAL_RAID;  // finish the job
   bot->goal = goal;
 
   v3 to = b->p;
@@ -194,11 +198,10 @@ uint32_t bot_act(Bot *bot, const Game *g, int me) {
   if (bot->stuck > 8) bot->stuck = 0, bot->detour = 5 + rng_int(&bot->rng, 7), bot->detour_dir = 1 + rng_int(&bot->rng, 16);
   if (bot->detour > 0) bot->detour--, d = bot->detour_dir, jump = true;
 
-  uint32_t in = (uint32_t)d | (jump ? IN_JUMP : 0);
+  uint32_t in = in_dir(d) | (jump ? IN_JUMP : 0);
   float aim = (gx * DIR_X[d] + gy * DIR_Y[d]) / gl;
   if (!b->dash_cd && aim > 0.95f && !climbing) {
-    if (attack && gl < 4.5f) in |= IN_DASH;
-    if (!attack && goal != GOAL_NUT && gl > 7.0f && clear > 3.0f && st->caution > 0.5f) in |= IN_DASH;
+    if (attack && gl < 5.0f) in |= IN_DASH;
   }
   return in;
 }

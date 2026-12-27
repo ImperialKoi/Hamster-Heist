@@ -45,3 +45,13 @@ Decisions:
 - three.js r188 removed PCFSoftShadowMap and all ambient-occlusion passes. Bake AO instead.
 - QuadriFlow fails on tiny meshes with a misleading "not manifold" message; `art/make_hamster.py` remeshes at 100x.
 - Fur = 18 shells in `web/js/hamster.js`, looks great in headless Chrome.
+
+### Engine v1: the shopping list (rules rewritten twice in session 1)
+- First version of the new rules, then the "fun" critic's report (it had simulated the design in Python). Adopted: dash wind-up, capped air
+  speed, only dashes cause spills, cat strikes where you are heading, nest of the leader opens for raids, heaps with a visible shadow,
+  mirrored drops, 256 steering directions, delayed view of rival and cat for the AI, measured opponent ladder, fixed camera as default.
+- `tests/test_engine.py` found real bugs: the walnut favoured hamster 0 when both hit it on the same tick; the tin's lookup grid was off
+  centre; mirrored angles differed in the last bit; dash + hop was 30 % faster than rolling; a taken berry perch passed its berry on to the
+  left pot more often. All fixed; mirrored matches now stay mirrored exactly.
+- List on the desk went from 12/3/1 to 20/5/2 because gumdrops made berries quick. Bot matches: 1:43-2:14, 2.5-4.2 lead changes.
+- Engine speed: ~1.7M ticks/s on one PC core (= 28,000 times real time).

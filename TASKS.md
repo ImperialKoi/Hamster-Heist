@@ -1,12 +1,38 @@
 # Tasks
 
-Status: `[ ]` todo, `[~]` in progress, `[x]` done and verified.
+Status: `[ ]` todo, `[~]` in progress, `[x]` done and verified. Order = priority.
 
 ## Phase 0: Setup
 - [x] Survey machine, ask the user questions
-- [~] Download Blender 5.2 + Zig 0.17.1 into `tools/` (portable)
-- [ ] Local git repo, .gitignore
+- [x] Download Blender 5.2.6 + Zig 0.17.1 into `tools/` (portable, checksums verified)
+- [x] Local git repo, .gitignore
 
 ## Phase 1: Design
-- [ ] Write `docs/DESIGN.md` (game, maps, AI curriculum, file formats)
-- [ ] Critique pass on the design (fun, trainability on a Pi 5, art/rendering feasibility)
+- [x] `docs/DESIGN.md` v1 (shopping list: seeds, berries, walnuts), `docs/STYLE.md` ("Handmade Midnight")
+- [~] Critique workflow (fun: done and folded in; rl, art, engine: still running)
+
+## Phase 2: Engine (`engine/`, `maps/`)
+- [x] Physics, rules, 8 stages, 8 maps, scripted bots
+- [x] Test suite: rules, exact left/right symmetry, exploits, cat fairness, fuzz (`tests/test_engine.py`)
+- [ ] WebAssembly build (`engine/wasm.c`) + check that Windows, WASM and ARM give the same match hashes
+
+## Phase 3: AI (`trainer/`)
+- [x] Network, PPO gradients, Adam in C, verified against PyTorch
+- [~] Observations (`engine/obs.c`): own state current, rival and cat 2 decisions late
+- [ ] Trainer main: parallel matches, curriculum, self-play league, Elo, checkpoints, JSON replays, status file
+- [ ] Test runs on this PC, tuning, a first strong AI
+- [ ] Pi 5 package (one command, resumes by itself), Kaggle notebook
+
+## Phase 4: Art (Blender, `art/`)
+- [x] Hamster (sculpt, fur shells, stuffed-cheeks morph)
+- [ ] Prop pipeline (procedural materials -> baked textures) + first props as the quality bar
+- [ ] All props of `maps/models.json`, seeds, berry, walnut, cat paw, capsule ball, room and window
+- [ ] Baked light per map (lamp mask, lamp bounce, window light)
+
+## Phase 5: Browser game (`web/`)
+- [ ] Play loop (WASM), camera, input, scoreboard
+- [ ] Duel, campaign with ghosts, replay theatre, training lab
+- [ ] Sound, music, feedback effects, menus, tutorial prompts
+
+## Phase 6: Ship
+- [ ] README, packaging, long test, final review

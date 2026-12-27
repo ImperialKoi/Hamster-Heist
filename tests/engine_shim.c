@@ -49,7 +49,7 @@ API int e_fuzz(int stage, int n, unsigned long long seed, int *when, long long *
     uint32_t in[2] = {0, 0};
     int hold[2] = {0, 0};
     while (g.phase != G_DONE) {
-      for (int i = 0; i < 2; i++) if (--hold[i] <= 0) in[i] = rng_u32(&r) & 127, hold[i] = 1 + rng_int(&r, 40);
+      for (int i = 0; i < 2; i++) if (--hold[i] <= 0) in[i] = rng_u32(&r) & 2047, hold[i] = 1 + rng_int(&r, 40);
       game_tick(&g, in[0], in[1]);
       *when = g.tick; ++*ticks;
       const MapDef *d = g.w->def;
@@ -78,6 +78,6 @@ API int e_fuzz(int stage, int n, unsigned long long seed, int *when, long long *
 // Ticks per second of the bare engine with steady random input.
 API double e_speed(int stage, int n) {
   static Game g; long long t = 0; Rng r = rng_make(9, 9);
-  for (int m = 0; m < n; m++) { game_init(&g, stage, m); uint32_t a = 0, b = 0; while (g.phase != G_DONE) { if (g.tick % 30 == 0) a = rng_u32(&r) & 63, b = rng_u32(&r) & 63; game_tick(&g, a, b); t++; } }
+  for (int m = 0; m < n; m++) { game_init(&g, stage, m); uint32_t a = 0, b = 0; while (g.phase != G_DONE) { if (g.tick % 30 == 0) a = rng_u32(&r) & 1023, b = rng_u32(&r) & 1023; game_tick(&g, a, b); t++; } }
   return (double)t;
 }
