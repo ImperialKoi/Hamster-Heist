@@ -59,9 +59,9 @@ Decisions:
 ### Trainer and browser engine (end of session 1, stopped by the usage limit)
 - `trainer/`: thread pool, matches + rewards (`match.c`), PPO loop, lesson plan, league, records, checkpoints (`train.c`), JSON replays (`replay.c`,
   every replay is re-simulated before it is written). Networks 195-256-128-21 (policy) and 195-256-128-1 (value).
-- First runs: stage 1 mastered after ~1,440 rounds. **Stage 2 is stuck at ~11 % after 5 M decisions: the AI stops jumping** (jump entropy falls
-  to 0.01), because early jumps mostly end in falls. To try: higher entropy bonus for jumping, smaller fall penalty (`RewardCfg.fall`), easier
-  first gaps, simply more time. The RL reviewer was testing fall penalties on this very map; its raw data is in `tmp/critic-rl/`.
+- First run `runs/t1`: Stage 1 (roll) mastered after 1452 rounds; Stage 2 (edges) mastered after 13270 rounds. Stage 2 looked stuck at 11 % (5 M decisions) and then clicked.
+  The jump entropy falls to 0.01 early on, so watch whether jumping is learned where it is really needed (stages 2, 4). Fall-penalty data from the
+  unfinished RL review is in `tmp/critic-rl/`.
 - ~100k decisions/s on 8 threads, 86 % of it learning. Measured while the reviewers used 7 cores, so measure again before tuning.
 - Test run `runs/t1` (log `tmp/t1.log`) was still going when the session ended; it stops by itself after 21 minutes. Throwaway, can be deleted.
 - `build.py win` fails while a training run is using `build/hamster.exe`: stop the run first. The exe is older than the `engine/golden.c` split,

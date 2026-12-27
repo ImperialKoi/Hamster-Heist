@@ -21,7 +21,7 @@ Status: `[ ]` todo, `[~]` in progress, `[x]` done and verified. Order = priority
 - [x] Network, PPO gradients, Adam in C, verified against PyTorch
 - [x] Observations (`engine/obs.c`): own state current, rival and cat 2 decisions late (`tests/test_obs.py`)
 - [~] Trainer (`trainer/train.c`): runs, masters stage 1, writes replays, brains, log, status, checkpoint. Not tested yet: resuming, stages 3-8, league
-- [ ] **NEXT: stage 2 (`edges`) gets stuck**, the AI stops jumping (see PROGRESS.md)
+- [ ] **NEXT: read `tmp/t1.log`** (how far did the 21-minute test run get?), then test resuming and the duel stages
 - [ ] Test runs on this PC, tuning, a first strong AI
 - [ ] Pi 5 package (one command, resumes by itself), Kaggle notebook
 
