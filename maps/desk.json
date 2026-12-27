@@ -1,0 +1,16 @@
+{"title": "The Desk", "bounds": [-18, -11, 18, 11], "symmetric": true, "start": [[-15, -1, 0], [15, -1, 0]], "nests": [[-15, -1, 0], [15, -1, 0]], "nest_r": 1.6, "gold": [0, 1, 1.7],
+ "seed_zones": [[-12, -10.5, 12, 10.5], [-17.5, -10.5, -12, -4], [12, -10.5, 17.5, -4], [-17.5, 2.5, -12, 6], [12, 2.5, 17.5, 6]],
+ "props": [
+  {"model": "desk_top", "at": [0, 0, 0]},
+  {"model": "back_wall", "at": [0, 11, 0]},
+  {"model": "book_atlas", "at": [0, 1, 0]},
+  {"model": "book_novel", "at": [0, 1, 0.9]},
+  {"model": "phone", "at": [6.95, 1, 0.34], "rot": [0, 12.5, 0], "mirror": "calculator"},
+  {"model": "mug", "at": [7.5, 8, 0], "rot": 60, "mirror": "mug_b"},
+  {"model": "lamp_base", "at": [-15.5, 8.6, 0], "mirror": "clock"},
+  {"model": "candle_tin", "at": [9.5, -5.5, 0], "mirror": true},
+  {"model": "block", "at": [11, 4, 0], "rot": 25, "mirror": true},
+  {"model": "notepad", "at": [3.2, 8, 0], "rot": 12, "mirror": true},
+  {"model": "pencil", "at": [4.5, -6.5, 0], "rot": 20, "mirror": true},
+  {"model": "eraser", "at": [13.5, -7.5, 0], "rot": -30, "mirror": true}
+ ]}

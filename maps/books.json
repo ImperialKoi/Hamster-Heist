@@ -1,0 +1,10 @@
+{"title": "Book Club", "bounds": [-11, -7, 11, 7], "start": [[-9, 0, 0]], "nests": [[-9, 0, 0]], "nest_r": 1.6, "seed_zones": [[-6, -6.5, 10.5, 6.5]],
+ "props": [
+  {"model": "tray", "at": [0, 0, 0]},
+  {"model": "book_atlas", "at": [4.5, 2.5, 0]},
+  {"model": "book_novel", "at": [6, 3.2, 0.9]},
+  {"model": "phone", "at": [-2.45, 2.5, 0.34], "rot": [0, -12.5, 0]},
+  {"model": "candle_tin", "at": [2, -4, 0]},
+  {"model": "notepad", "at": [7, -4, 0], "rot": 20},
+  {"model": "pencil", "at": [-3.5, -3.5, 0], "rot": 65}
+ ]}

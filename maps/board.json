@@ -1,0 +1,2 @@
+{"title": "Cutting Board", "bounds": [-8.2, -5.2, 8.2, 5.2], "start": [[0, 0, 0]], "seed_zones": [[-7.5, -4.5, 7.5, 4.5]],
+ "props": [{"model": "cutting_board", "at": [0, 0, 0]}]}

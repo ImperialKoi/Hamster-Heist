@@ -1,0 +1,9 @@
+{"title": "Coasters", "bounds": [-11, -8.5, 11, 8.5], "start": [[0, 0, 0]], "seed_zones": [[-11, -8.5, 11, 8.5]],
+ "props": [
+  {"model": "coaster", "at": [0, 0, 0]},
+  {"model": "coaster", "at": [8, 0, 0], "mirror": true},
+  {"model": "coaster", "at": [4.6, 5.8, 0], "mirror": true},
+  {"model": "coaster", "at": [4.6, -5.8, 0], "mirror": true},
+  {"model": "plank", "at": [4, 0, 0], "mirror": true},
+  {"model": "plank", "at": [6.3, 2.9, 0], "rot": 120, "mirror": true}
+ ]}

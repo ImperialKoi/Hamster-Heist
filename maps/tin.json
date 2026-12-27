@@ -1,0 +1,2 @@
+{"title": "Cookie Tin", "bounds": [-9, -9, 9, 9], "symmetric": true, "start": [[-6.6, 0, 0], [6.6, 0, 0]], "nests": [[-6.6, 0, 0], [6.6, 0, 0]], "nest_r": 1.6, "seed_zones": [[-4.5, -8.5, 4.5, 8.5]],
+ "props": [{"model": "tin_lid", "at": [0, 0, 0]}, {"model": "tea_tin", "at": [0, 0, 0]}]}

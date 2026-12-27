@@ -27,3 +27,21 @@ Pi than Python/PyTorch. Replays only need seed + inputs because the simulation i
   Looks very good. The "stuffed cheeks" shape is the same vertices projected onto a fatter sculpt, so it is a clean
   morph target. To refine: shorter legs, smaller ears, whiskers, fuzz.
 - Design critique workflow (4 reviewers) running: fun, RL, art, engine. Findings go into docs/DESIGN.md v1.
+
+### User feedback (mid-session 1), verbatim
+> 1. make sure all design (3d models, ui, etc.) all follow a set theme (e.g. low poly, natural, cartoonish, anything you want)
+> 2. make sure the game is fun to play (the objective has multiple parts, theres other parts of the game besides just the one thing)
+
+Decisions:
+- Theme "Handmade Midnight" -> docs/STYLE.md.
+- v0 objective ("bank the most seeds") was one-note. New objective: **fill your pantry before sunrise**: 12 seeds, 3 berries,
+  1 walnut. First to finish wins; at sunrise the fuller pantry wins. The golden peanut and the frenzy are dropped, the
+  walnut (pushed like a football) and pantry raids replace them. More stages follow, one per skill.
+
+### Engine v0 works
+- `engine/sim.c` (rules, physics), `engine/solid.h` (collision), `engine/bots.c`, `maps/*.json` -> `maps/build_maps.py`.
+- Ball physics verified: top speed, jump height 1.35, ramps, zero resting jitter.
+- Plotting the engine's map tables found a bug (seeds on top of mugs): spots must be reachable *and* have a way home.
+- three.js r188 removed PCFSoftShadowMap and all ambient-occlusion passes. Bake AO instead.
+- QuadriFlow fails on tiny meshes with a misleading "not manifold" message; `art/make_hamster.py` remeshes at 100x.
+- Fur = 18 shells in `web/js/hamster.js`, looks great in headless Chrome.

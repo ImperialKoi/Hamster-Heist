@@ -16,6 +16,11 @@ Update `TASKS.md` and `PROGRESS.md` *as you go*, not at the end. Commit locally 
 - Save every ~1000th training round, plus rounds that did particularly well, as **JSON** files that can be played back later.
 - Later, human players try to beat the AI, in a **browser on a computer**.
 - All 3D models well made (Blender).
+- **One set theme for everything**: models, UI, text, sound (added by the user mid-session 1). Ours: "Handmade Midnight",
+  see `docs/STYLE.md`. Check every new asset or screen against it.
+- **The objective must have several parts, and there must be more to the game than one thing** (also added mid-session 1).
+  Ours: fill your pantry before sunrise = 12 seeds (forage) + 3 berries (climb) + 1 walnut (push it home), plus ramming,
+  raiding the rival's pantry and the cat. See `docs/DESIGN.md`.
 
 ## Hard rules from the user
 - **Any download > 50 MB, or anything that changes the computer outside this folder: stop and ask first.**

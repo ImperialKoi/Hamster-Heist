@@ -1,0 +1,10 @@
+{"title": "Windowsill", "bounds": [-15, -4, 15, 4], "start": [[-13, 0, 0]], "nests": [[-13, 0, 0]], "nest_r": 1.6, "seed_zones": [[-9, -3.6, 14.5, 3.6]],
+ "props": [
+  {"model": "sill", "at": [0, 0, 0]},
+  {"model": "back_wall", "at": [0, 4, 0]},
+  {"model": "flowerpot", "at": [-4, 1.8, 0]},
+  {"model": "flowerpot", "at": [8, 1.6, 0]},
+  {"model": "book_novel", "at": [2, 1.7, 0], "rot": 4},
+  {"model": "eraser", "at": [5, -2, 0], "rot": 35},
+  {"model": "pencil", "at": [11, -1.5, 0], "rot": 80}
+ ]}
