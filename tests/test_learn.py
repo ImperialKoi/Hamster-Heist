@@ -1,8 +1,12 @@
-"""Checks the hand-written C network and PPO gradients against PyTorch, then measures speed. Run after building learn_test.dll."""
+"""Checks the hand-written C network and PPO gradients against PyTorch, then measures speed.   python tests/test_learn.py"""
 import ctypes as C, math, sys, time, os
 import numpy as np, torch
 torch.set_num_threads(1)
-dll = C.CDLL(os.path.abspath(sys.argv[1]))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import build
+DLL = os.path.join(build.ROOT, "build", "learn_test.dll")
+build.run([build.ZIG, "cc", "-target", "x86_64-windows-gnu", "-mcpu=x86_64_v3", "-std=gnu11", *build.LEARN, "-shared", "tests/learn_shim.c", "-o", DLL])
+dll = C.CDLL(DLL)
 F, I = C.c_float, C.c_int
 fp = lambda a: a.ctypes.data_as(C.c_void_p)
 for n, r in (("t_nparams", C.c_longlong), ("t_windex", C.c_longlong), ("t_bindex", C.c_longlong), ("t_pad", I)):
