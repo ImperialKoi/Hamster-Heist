@@ -58,9 +58,13 @@ static bool get_player(const char *name, Side *s, BrainHead *h) {
       if (!strcmp(name + 4, BOTS[k])) return s->bot = k, true;
     return false;
   }
+  char path[512];                                           // FILE@HEAT: more or less careful than in training
+  snprintf(path, sizeof path, "%s", name);
+  char *at = strrchr(path, '@');
+  if (at) *at = 0, s->heat = (float)atof(at + 1);
   float *pi = big_alloc(sizeof(float) * PI.n_params);
   s->pi = pi;
-  return brain_load(name, pi, h);
+  return s->heat > 0 && brain_load(path, pi, h);
 }
 
 // ------------------------------------------------------------------------------------------------------------------ rate
@@ -98,7 +102,7 @@ int arena_rate(int argc, char **argv) {
     else if (R.n < PLAYERS_MAX) names[R.n++] = argv[i];
   }
   if (!out || R.n < 2 || R.matches < 2 || threads < 1 || R.stage < 0 || R.stage >= STAGE_COUNT || STAGES[R.stage].players != 2)
-    return fprintf(stderr, "hamster rate --out FILE.json [--stage 8] [--matches 40] [--threads 4] PLAYER PLAYER ...   (a .brain file or bot:NAME)\n"), 2;
+    return fprintf(stderr, "hamster rate --out FILE.json [--stage 8] [--matches 40] [--threads 4] PLAYER PLAYER ...   (a .brain file, FILE@1.8 for a clumsier one, or bot:NAME)\n"), 2;
   static BrainHead head[PLAYERS_MAX];
   for (int i = 0; i < R.n; i++)
     if (!get_player(names[i], &R.side[i], &head[i])) return fprintf(stderr, "cannot use %s\n", names[i]), 1;

@@ -118,7 +118,11 @@ function picture(src, drawn, cls) {
   return im;
 }
 // seed, berry, walnut, paw, ball_ginger, ball_bluebell, medal_bronze, medal_silver, medal_gold
-export const pic = (name, cls = '') => picture(`icons/${name}.webp`, DRAWN[name], `pic ${cls}`);
+const drawn = new Map();
+export function pic(name, cls = '') {
+  if (!drawn.has(name)) drawn.set(name, uri(DRAWN[name]()));
+  return Object.assign(new Image(), { src: drawn.get(name), className: `pic ${cls}`, alt: '', draggable: false });
+}
 export const portrait = (who, cls = '') => picture(`portraits/${who?.id ?? 'you'}.webp`, () => hamster(who?.coat ?? 'ginger', who?.wear), `pic ${cls}`);
 
 // ------------------------------------------------------------------------------------------------------- crayon drawings

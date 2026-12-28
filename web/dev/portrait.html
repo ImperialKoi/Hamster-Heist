@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><title>portraits</title><base href="../">
+<style>body{margin:0;background:linear-gradient(#46507f,#6d5a78 72%,#8a5a3b 72%)}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<canvas id="c" width="1024" height="1024"></canvas>
+<script type="module">
+// Portraits of the real models, for the menus: shoot({ coat, wear, turn, tilt }) -> WebP as a data URL. tests/portraits.py saves them.
+import * as THREE from 'three';
+import { Hamster, COATS, loadHamster } from '/js/hamster.js';
+import { loadProp } from '/js/stage3d.js';
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), alpha: true, antialias: true, preserveDrawingBuffer: true });
+r.setSize(1024, 1024, false);
+r.toneMapping = THREE.NeutralToneMapping;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.1, 20);
+const light = (c, i, x, y, z) => { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); scene.add(l); return l; };
+light('#ffd9a6', 3.3, -2.4, 3, 2.6);                              // the lamp, front left
+light('#7f9bff', 2.6, 2.6, 1.6, -2.4);                             // the window behind
+light('#ffb27a', 1.2, -2.5, 1, -2.5);
+scene.add(new THREE.HemisphereLight('#c8d0ff', '#8a5a3b', 1.15));
+const env = new THREE.Scene();
+env.background = new THREE.Color(0.16, 0.15, 0.2);
+const panel = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 7, 4), side: 2 }));
+panel.position.set(-4, 5, 4); panel.lookAt(0, 0, 0); env.add(panel);
+scene.environment = new THREE.PMREMGenerator(r).fromScene(env, 0.03).texture;
+await loadHamster();
+let now = null;
+window.shoot = async ({ coat, wear, turn = 0.3, tilt = 0, up = 0, zoom = 1, cheeks = 0 }) => {
+  if (now) scene.remove(now.group);
+  const h = (now = new Hamster(COATS[coat], 26));
+  scene.add(h.group);
+  if (wear) { const p = await loadProp(wear); h.group.add(new THREE.Mesh(p.geometry, p.material)); }
+  for (let i = 0; i < 40; i++) h.update(1 / 60, 0, cheeks);
+  h.group.rotation.set(tilt, turn, 0, 'YXZ');
+  h.group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(h.group);
+  window.box = [box.min.toArray(), box.max.toArray()];
+  cam.position.set(0, 0.10 + up, 3.1 / zoom);
+  cam.lookAt(0, 0.02 + up, 0);
+  r.render(scene, cam);
+  return r.domElement.toDataURL('image/webp', 0.9);
+};
+window.ready = true;
+</script>

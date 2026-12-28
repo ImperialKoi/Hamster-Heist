@@ -42,6 +42,8 @@ int main(int argc, char **argv) {
     else if (!strcmp(k, "--first-stage")) c.first_stage = atoi(v) - 1;
     else if (!strcmp(k, "--last-stage")) c.last_stage = atoi(v) - 1;
     else if (!strcmp(k, "--lr")) c.lr = (float)atof(v);
+    else if (!strcmp(k, "--lr-max")) c.lr_max = (float)atof(v);
+    else if (!strcmp(k, "--entropy")) c.entropy = (float)atof(v);
     else if (!strcmp(k, "--gamma")) c.gamma = (float)atof(v);
     else if (!strcmp(k, "--kl")) c.kl = (float)atof(v);
     else if (!strcmp(k, "--seed")) c.seed = (uint64_t)atoll(v);

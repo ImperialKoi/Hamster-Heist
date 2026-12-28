@@ -29,7 +29,7 @@ double now_seconds(void) {
 
 void train_defaults(TrainCfg *c) {
   *c = (TrainCfg){.threads = 4, .matches = 512, .horizon = 64, .epochs = 3, .minibatch = 8192, .save_every = 1000, .patience = 150000000,
-                  .last_stage = STAGE_COUNT - 1, .lr = 3e-4f, .gamma = 0.997f, .lambda = 0.95f, .kl = 0.012f, .seed = 1};
+                  .last_stage = STAGE_COUNT - 1, .lr = 3e-4f, .gamma = 0.997f, .lambda = 0.95f, .kl = 0.012f, .lr_max = 0, .entropy = 1.0f, .seed = 1};
   strcpy(c->dir, "runs/main");
 }
 
@@ -239,6 +239,12 @@ static void adam_job(int tid, void *arg) {
 
 static const float ENTROPY[ACT_HEADS] = {0.006f, 0.003f, 0.003f};  // the least bonus for being unpredictable: direction, jump, dash
 
+// Big steps at first, smaller and smaller ones later: a run that goes on for weeks should settle instead of wobbling.
+static float lr_max(void) {
+  if (T.c.lr_max > 0) return T.c.lr_max;
+  return 1e-3f * fminf(1.0f, fmaxf(0.1f, sqrtf(5e8f / (float)(T.s.decisions + 1))));
+}
+
 static PpoStats learn(Rng *rng) {
   T.n_ids = 0;
   double sum = 0, sum2 = 0;
@@ -286,7 +292,7 @@ static PpoStats learn(Rng *rng) {
       T.lr = fmaxf(T.lr * 0.85f, 3e-5f);
       break;
     }
-    if (ep == T.c.epochs - 1 && kl < T.c.kl / 1.5) T.lr = fminf(T.lr * 1.05f, 1e-3f);
+    if (ep == T.c.epochs - 1 && kl < T.c.kl / 1.5) T.lr = fminf(T.lr * 1.05f, lr_max());
   }
   // Keep trying things. The first stages hardly need the jump and dash buttons; without this the AI forgets that they exist and gets
   // stuck for hours where it does need them. The bonus for being unpredictable grows while a button is used less than the floor allows.
@@ -294,7 +300,7 @@ static PpoStats learn(Rng *rng) {
   const float floor_[ACT_HEADS] = {early ? 1.2f : 0.9f, early ? 0.12f : 0.05f, early ? 0.10f : 0.04f};
   for (int h = 0; h < ACT_HEADS; h++) {
     float e = (float)(total.entropy[h] / (total.n > 0 ? total.n : 1));
-    T.ppo.ent_coef[h] = fminf(fmaxf(T.ppo.ent_coef[h] * expf(0.2f * (1.0f - e / floor_[h])), ENTROPY[h]), 0.06f);
+    T.ppo.ent_coef[h] = fminf(fmaxf(T.ppo.ent_coef[h] * expf(0.2f * (1.0f - e / floor_[h])), ENTROPY[h] * T.c.entropy), 0.06f);
   }
   return total;
 }
@@ -597,6 +603,8 @@ int train(const TrainCfg *c) {
     for (int s = 0; s < m->g.n_players; s++) observe(&m->g, s, &m->eyes[s], T.obs + (size_t)(2 * e + s) * OBS_N);
   }
 
+  float best = loaded ? T.s.elo : 0;                    // strength of the last saved brain
+  int64_t best_round = T.s.round;
   double t0 = now_seconds(), base = T.s.seconds, saved = t0;
   Tally tally = {.t = t0, .decisions = T.s.decisions};
   while (!stop_now && (c->hours <= 0 || now_seconds() - t0 < c->hours * 3600)) {
@@ -631,16 +639,19 @@ int train(const TrainCfg *c) {
       join_league();
       T.s.next_league = T.s.round + 1000 + (T.s.round - 0) / 100;
     }
-    if (T.s.round >= T.s.next_brain) {
+    // A brain is also saved whenever it has become clearly stronger: rivals for people who are still learning.
+    bool better = T.s.stage == STAGE_COUNT - 1 && fabsf(T.s.elo - best) >= 35.0f && T.s.round - best_round >= 400;
+    if (T.s.round >= T.s.next_brain || better) {
       save_brain();
-      T.s.next_brain = T.s.round + 1000 + T.s.round / 8;
+      if (T.s.round >= T.s.next_brain) T.s.next_brain = T.s.round + 1000 + T.s.round / 8;
+      best = T.s.elo, best_round = T.s.round;
     }
     make_plan(&rng);
     if (t4 - tally.t > (T.s.seconds < 3600 ? 15.0 : 60.0)) {
       report(&tally, false);
       tally = (Tally){.t = now_seconds(), .decisions = T.s.decisions};
     }
-    if (t4 - saved > 180.0) save_checkpoint(), saved = now_seconds();
+    if (t4 - saved > (T.s.seconds < 3600 ? 180.0 : 600.0)) save_checkpoint(), saved = now_seconds();  // not more often: it wears out memory cards
   }
   if (tally.p.n > 0) report(&tally, false);
   bool ok = save_checkpoint();

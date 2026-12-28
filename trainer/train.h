@@ -10,6 +10,7 @@ typedef struct {
   double hours;           // stop after this long, 0 = never
   int first_stage, last_stage;
   float lr, gamma, lambda, kl;
+  float lr_max, entropy;  // upper limit of the learning rate (0 = falls slowly by itself), factor for the bonus for being unpredictable
   uint64_t seed;
 } TrainCfg;
 
