@@ -17,15 +17,13 @@ BOTS = {"bot:rookie": 700, "bot:forager": None, "bot:raider": None}
 CAST = [
     dict(id="crumb", name="Crumb", coat="cream", wear=None, line="Found a ball. Likes the ball."),
     dict(id="pip", name="Pip", coat="slate", wear=None, line="Counts to three. Then starts again."),
-    dict(id="biscuit", name="Biscuit", coat="cocoa", wear=None, line="Never met a seed he did not like."),
+    dict(id="biscuit", name="Biscuit", coat="cocoa", wear=None, line="Never met a seed they did not like."),
     dict(id="button", name="Button", coat="cream", wear="patch_button", line="Lost one eye, found every shortcut."),
-    dict(id="captain", name="Captain Fold", coat="slate", wear="hat_paper", line="Every desk is an ocean. Every seed is treasure."),
+    dict(id="captain", name="Captain Fold", coat="slate", wear="hat_paper", line="Every desk is an ocean."),
     dict(id="woolly", name="Woolly", coat="cocoa", wear="hat_beanie", line="Warm ears, cold nerves."),
-    dict(id="duchess", name="The Duchess", coat="cream", wear="scarf_felt", line="Will take your walnut and say thank you."),
-    dict(id="foil", name="The Foil King", coat="soot", wear="crown_foil", line="Has practised every night of his life."),
+    dict(id="duchess", name="The Duchess", coat="cream", wear="scarf_felt", line="Takes your walnut, says thank you."),
+    dict(id="foil", name="The Foil King", coat="soot", wear="crown_foil", line="Has practised every single night."),
 ]
-CAST[2]["line"] = "Never met a seed they did not like."
-CAST[7]["line"] = "Has practised every single night."
 
 
 def tool(*a, check=True):

@@ -1,7 +1,7 @@
 // What the browser remembers for this player.
 const KEY = 'hamster-heist';
 const FRESH = {
-  settings: { effects: 0.8, music: 0.5, shake: true, camera: 'desk', quality: 'auto' },   // camera: desk | chase; quality: auto | high | low
+  settings: { effects: 0.8, music: 0.5, shake: true, camera: 'desk', quality: 'auto', calm: null },   // camera: desk | chase; quality: auto | high | low; calm: less motion, null = as the computer says
   ladder: { rung: 2, losses: 0, beaten: {} },                                             // beaten: rival id -> number of wins
   medals: {},                                                                             // stage index -> { medal: 0-3, best: seconds }
   matches: 0, helped: {},                                                                 // helped: tips already shown

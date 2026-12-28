@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>menus test</title><base href="../">
+<link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/ui.css">
+<style>body { overflow: hidden; background: #241d38 url(assets/look.jpg) center / cover; }</style>
+<div id="screens"></div>
+<script type="module">
+// ?screen=NAME shows one menu with real data (web/ai, web/replays) or made-up results
+import * as E from '/js/engine.js';
+import { Screens } from '/js/screens.js';
+import { store, save } from '/js/store.js';
+await E.loadEngine('/engine.wasm');
+const json = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const [ladder, medals, evolution, shipped] = await Promise.all(['/ai/ladder.json', '/ai/medals.json', '/ai/evolution.json', '/replays/index.json'].map(json));
+const s = (window.screens = new Screens(document.getElementById('screens'), { store, save, sound: null, act: (n, d) => (window.acts ??= []).push([n, d]) }));
+const totals = (o) => ({ seeds: 20, berries: 5, storedSeeds: 20, storedBerries: 4, storedNuts: 1, spilled: 4, stolen: 2, raided: 6, falls: 1, knockoffs: 0, rams: 3, rammed: 2, catHits: 1, nutHits: 8, jumps: 50, dashes: 40, bestHaul: 8, ...o });
+Object.assign(store.ladder, { rung: 4, beaten: { crumb: 1, pip: 2, biscuit: 1 } });
+store.medals = { 0: { medal: 3, best: 14.2 }, 1: { medal: 1, best: 30.1 }, 2: { medal: 2, best: 31.7 } };
+const R = ladder.rivals, two = [{ name: 'You', points: 2350, stored: [20, 4, 1], totals: totals() }, { name: R[4].name, points: 1900, stored: [14, 5, 1], totals: totals({ raided: 0, falls: 3 }) }];
+const D = {
+  title: ['title', { rival: R[3], wins: 4 }], rivals: ['rivals', { rivals: R, rung: 4 }], stages: ['stages', { stages: E.STAGES, medals: store.medals, ghosts: medals }], race: ['race', { stages: E.STAGES.slice(0, 6), brains: evolution.brains }],
+  theatre: ['theatre', { shipped, runs: [{ name: 't3', replays: Array.from({ length: 40 }, (_, i) => ({ file: 'x', round: 1000 * (40 - i), stage: (i % 8) + 1, why: ['every so many rounds', 'fastest finish so far', 'biggest comeback so far', 'most lead changes so far'][i % 4], winner: 0, seconds: 20 + i, points: [2000, 1500] })) }] }],
+  settings: ['settings', {}], help: ['help', {}], pause: ['pause', { mode: 'duel' }], versus: ['versus', { rival: R[6], stage: E.STAGES[7] }],
+  won: ['result', { mode: 'duel', won: true, players: two, seconds: 180, medal: 0, stage: E.STAGES[7], rival: R[4], next: R[5], up: true, line: 'What is theirs was never really theirs.' }],
+  lost: ['result', { mode: 'duel', won: false, players: [...two].reverse().map((p, i) => ({ ...p, name: ['You', 'The Foil King'][i] })), seconds: 180, medal: 0, stage: E.STAGES[7], rival: R[7], next: R[5], line: 'By a whisker. One more seed next time!' }],
+  medal: ['result', { mode: 'stage', won: true, players: two.slice(0, 1), seconds: 16.4, best: 18.2, medal: 2, newMedal: true, stage: E.STAGES[0], ghosts: medals.stages[0].ghosts, next: E.STAGES[1], line: 'Not a crumb left behind.' }],
+};
+window.D = D;
+window.open_ = (n) => s.show(...D[n]);
+open_(new URLSearchParams(location.search).get('screen') || 'title');
+await document.fonts.ready;
+window.ready = true;
+</script>

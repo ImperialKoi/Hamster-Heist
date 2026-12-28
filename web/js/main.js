@@ -36,6 +36,7 @@ class Run {
     if (stage.map?.name !== st.map) await stage.load(st.map);
     this.show = await Show.create(stage, this.match, this.looks, this.ghosts, fx);
     this.show.me = Math.max(0, this.me);
+    this.label();
     this.show.hamsters.forEach((h) => (h.pose = true));
     stage.night(0);
     stage.rig.snap = true;
@@ -43,9 +44,27 @@ class Run {
   }
   get game() { return this.match.game; }
 
+  // Paper tags that follow the hamsters of a race: how old is this brain, how much has it got?
+  label() {
+    this.tags?.forEach((t) => t.el.remove());
+    this.tags = [];
+    if (this.mode !== 'race') return;
+    const add = (actor, match, look) => { const el = document.createElement('div'), n = document.createElement('b'); el.className = 'tag'; el.style.setProperty('--side', look.color); el.append(look.label || 'you', n); $('ui').firstChild.append(el); this.tags.push({ el, n, actor, match, has: -1 }); };
+    add(this.show.hamsters[0], this.match, this.looks[0]);
+    this.ghosts.forEach((g, i) => add(this.show.ghosts[i].actor, g.match, g.look));
+  }
+  tagAlong() {
+    for (const t of this.tags || []) {
+      const p = t.actor.track, s = stage.toScreen(p.x, p.y, p.z + 0.9), g = t.match.game, has = g.stage.need.reduce((a, n, k) => a + (n ? (g.stage.touch ? Math.round((g.points(0) * n) / 1000) : g.balls[0].stored(k)) : 0), 0);
+      t.el.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -100%)`;
+      t.el.style.opacity = s.seen && !g.balls[0].respawn ? 1 : 0;
+      if (has !== t.has) { t.has = has; t.n.textContent = g.points(0) >= g.stage.parts * 1000 ? `${(g.tick / 60).toFixed(1)} s` : has; }
+    }
+  }
+
   begin(count = true) {
-    hud.begin({ stage: this.game.stage, players: this.names.map((name, i) => ({ name, you: i === this.me })) });
-    if (this.target) hud.goal?.(this.target);
+    if (this.mode !== 'title') hud.begin({ stage: this.game.stage, players: this.names.map((name, i) => ({ name, you: i === this.me })) });
+    if (this.plan) hud.goal(this.plan.ghosts);
     this.show.hamsters.forEach((h) => (h.pose = false));
     this.state = count ? 'count' : 'play';
     this.clock = count ? 0 : 99;
@@ -64,10 +83,12 @@ class Run {
     Object.assign(this, { acc: 0, state: 'ready', clock: 0, sum: [0, 0], quietFor: {}, said: {}, speed: 1, paused: false });
     this.show = await Show.create(stage, this.match, this.looks, this.ghosts, fx);
     this.show.me = Math.max(0, this.me);
+    this.label();
     input.wait.jump = input.wait.dash = 0;
   }
 
   close() {
+    this.tags?.forEach((t) => t.el.remove());
     this.show?.dispose();
     this.match.free();
     for (const g of this.ghosts) g.match.free();
@@ -191,6 +212,7 @@ class Run {
     const g = this.game, two = g.stage.players > 1, people = this.show.people(this.follow ?? Math.max(0, this.me));
     stage.rig.update(this.paused ? 0 : dt, stage.rig.mode === 'close' ? people.slice(0, 1) : this.solo ? people.slice(0, 1) : people);
     if (this.mode === 'title') return;
+    this.tagAlong();
     hud.update({ points: g.balls.map((b, i) => g.points(i)), stored: g.balls.map((b) => [b.stored(0), b.stored(1), b.stored(2)]), cheeks: g.balls.map((b) => [b.cheeks(0), b.cheeks(1)]),
       seconds: g.secondsLeft, night: g.night, overtime: g.phase === E.PHASE.OVERTIME, open: g.balls.map((b) => b.open) }, dt);
     if (this.tape) hud.replayAt({ tick: g.tick, speed: this.speed, paused: this.paused });
@@ -283,7 +305,7 @@ async function solo({ index }) {
   screens.hide();
   const plan = data.medals?.stages.find((s) => s.stage === index + 1), have = store.medals[index]?.medal || 0;
   const goal = plan?.ghosts.find((g) => g.medal === Math.min(3, have + 1)) || plan?.ghosts.at(-1), tape = goal && (await getJson(goal.file));
-  const q = await change(async () => new Run({ mode: 'stage', stage: index, seed: plan?.seed, keepSeed: true, players: [(g) => human(g)], looks: [YOU], names: ['You'], goal, plan, target: goal && { medal: goal.medal, seconds: goal.seconds },
+  const q = await change(async () => new Run({ mode: 'stage', stage: index, seed: plan?.seed, keepSeed: true, players: [(g) => human(g)], looks: [YOU], names: ['You'], goal, plan,
     ghosts: tape && tape.rules === E.rulesId() ? [{ match: E.replayMatch(tape), look: { color: ['#c08a5a', '#b9bccb', '#f2c250'][goal.medal - 1], coat: 'cream' } }] : [] }).open());
   if (!q) return;
   q.finished = soloOver;
@@ -323,9 +345,9 @@ async function race({ index, join = false }) {
 
 async function replay({ url, json }) {
   json = json || (await getJson(url));
-  if (!json?.buttons || json.game !== 'Hamster Heist') return hud.stamp('Not a replay', { tone: 'bad' });
+  if (!(json?.buttons || json?.exact) || json.game !== 'Hamster Heist') return hud.stamp('Not a replay', { tone: 'bad' });
   screens.hide();
-  const old = json.rules !== E.rulesId(), who = (p, i) => (p.kind === 'bot' ? `Bot: ${p.name}` : p.round < 2 ? 'Untrained AI' : `AI, round ${p.round.toLocaleString('en')}`);
+  const old = json.rules !== E.rulesId(), who = (p) => (p.kind === 'name' ? p.name : p.kind === 'bot' ? `Bot: ${p.name}` : p.round < 2 ? 'Untrained AI' : `AI, round ${p.round.toLocaleString('en')}`);
   const q = await change(async () => {
     const m = E.replayMatch(json);
     while (!m.game.done) m.tick();                                 // once quickly, for the graph
@@ -388,7 +410,7 @@ function remark(q, won) {
     if (foe.catHits > 1) return 'The cat would like a share of the credit.';
     return pick([`${q.names[1]} is asking for a rematch.`, 'A pantry to be proud of.', 'Sleep well. You earned it.']);
   }
-  if (gap > -150) return 'By a whisker. One more seed next time!';
+  if (gap > -150 && g.points(0) > 300) return 'By a whisker. One more seed next time!';
   if (me.catHits > 1) return 'The cat sends its regards.';
   if (foe.raided > 8) return 'Leading is lovely, but an open nest is an invitation.';
   if (me.falls > 2) return 'Edges: beautiful, but slippery.';
@@ -409,8 +431,7 @@ const acts = {
   next: () => { if (run.mode === 'duel' && !run.fromStages) duel({ rung: suggested().rung, stage: run.stage }); else if (run.stage < DESK) solo({ index: run.stage + 1 }); else showTitle(); },
   leave: () => (run?.fromStages || run?.mode === 'stage' ? showTitle().then(() => openScreen('stages')) : showTitle()),
   watch: () => {                                                   // the match just played, as a replay
-    const q = run, json = { game: 'Hamster Heist', rules: E.rulesId(), stage: q.stage + 1, seed: q.seed, players: q.names.map((name) => ({ kind: 'bot', name })), exact: q.exact };
-    if (q.exact) replay({ json });
+    replay({ json: run.match.record(run.names.map((name) => ({ kind: 'name', name }))) });
   },
 };
 const act = (name, d = {}) => acts[name]?.(d);

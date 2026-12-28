@@ -213,7 +213,7 @@ export class Match {
   }
   begin() {
     this.held = [0, 0];
-    this.tape = ['', ''];
+    this.raw = this.players.map(() => new Uint16Array(60 * 300));  // the buttons of every tick, exactly (people do not think in steps)
     this.log = [];                                              // [points0, points1] once per second, for graphs
     this.players.forEach((p, i) => p.reset?.(this.game, i));
   }
@@ -230,15 +230,23 @@ export class Match {
       this.players.forEach((p, i) => { if (typeof p !== 'function') this.held[i] = p.next(g, i, step); });
     }
     this.players.forEach((p, i) => { if (typeof p === 'function') this.held[i] = p(g, i); });
+    this.raw.forEach((r, i) => (r[t] = this.held[i]));
     g.step(this.held[0], this.held[1]);
     if (t % 60 === 0) this.log.push([g.points(0), g.stage.players > 1 ? g.points(1) : 0]);
     return g.events();
   }
+  // The match so far as a replay. Like the trainer's files, but with the exact buttons of every tick ("exact") instead of one letter per step.
+  record(players) {
+    const g = this.game, two = g.stage.players > 1, n = g.tick, pack = (r) => btoa(String.fromCharCode(...new Uint8Array(r.buffer, 0, n * 2)));
+    return { game: 'Hamster Heist', format: 1, rules: rulesId(), stage: g.stage.index + 1, name: g.stage.key, seed: g.seed, players, hash: g.hash,
+      result: { winner: g.winner, seconds: n / 60, points: two ? [g.points(0), g.points(1)] : [g.points(0)] }, exact: this.raw.map(pack) };
+  }
   free() { this.game.free(); }
 }
 
-// Replay files of the trainer (docs/REPLAYS.md)
+// Replay files of the trainer (docs/REPLAYS.md), or matches recorded here
 export function replayMatch(json) {
   if (json.game !== 'Hamster Heist') throw new Error('not a Hamster Heist replay');
-  return new Match(json.stage - 1, json.buttons.map((b) => new TapePlayer(b)), json.seed);
+  const unpack = (s) => { const a = Uint8Array.from(atob(s), (c) => c.charCodeAt(0)), t = new Uint16Array(a.buffer); return (g) => t[g.tick] || 0; };
+  return new Match(json.stage - 1, json.exact ? json.exact.map(unpack) : json.buttons.map((b) => new TapePlayer(b)), json.seed);
 }

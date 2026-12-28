@@ -34,10 +34,11 @@ const MAPS_CHUNK = THREE.ShaderChunk.lights_fragment_maps;
 const NO_IBL_DIFFUSE = MAPS_CHUNK.replace('irradiance += getIBLIrradiance( geometryNormal );', '');
 if (NO_IBL_DIFFUSE === MAPS_CHUNK) throw new Error('three.js changed: lights_fragment_maps');
 
+const LEVEL = new Set(['tray', 'tin_lid', 'cutting_board', 'game_board', 'shelf_board', 'sill', 'desk_top']);
 const NIGHT = '#0f1226';                                          // the darkness around everything
 
 // fade: the wall dissolves into the dark towards its ends, so that nobody sees where it stops
-function bakedMaterial(src, fade) {
+function bakedMaterial(src, fade, matt) {
   const m = src.clone();
   m.side = THREE.FrontSide;
   m.dithering = true;
@@ -56,6 +57,10 @@ function bakedMaterial(src, fade) {
         irradiance += PI * ( bakedA * uScale.x + bakedB.g * uScale.y * uSky + bakedB.b * uScale.z * uBeam );`)
       .replace('#include <lights_fragment_maps>', NO_IBL_DIFFUSE.replace(/radiance \+= iblRadiance;/, 'radiance += iblRadiance * clamp( dot( irradiance, vec3( 0.6 ) ), 0.12, 1.0 );'));   // no gloss in dark corners
   };
+  if (matt) {                                                      // big level surfaces would show the lamp's reflection as a blinding patch
+    const inner = m.onBeforeCompile;
+    m.onBeforeCompile = (s) => { inner(s); s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = max( roughnessFactor, 0.62 );'); };
+  }
   if (fade) {
     const inner = m.onBeforeCompile;
     m.onBeforeCompile = (s) => {
@@ -66,10 +71,12 @@ function bakedMaterial(src, fade) {
         .replace('#include <dithering_fragment>', 'gl_FragColor.rgb = mix( gl_FragColor.rgb, uNight, max( smoothstep( 19.0, 29.0, abs( vWall.x ) ), smoothstep( -1.5, -13.0, vWall.y ) ) );\n#include <dithering_fragment>');
     };
   }
-  m.customProgramCacheKey = () => (fade ? 'baked-fade' : 'baked');
+  m.customProgramCacheKey = () => 'baked' + (fade ? '-fade' : '') + (matt ? '-matt' : '');
   return m;
 }
 
+// Light from the viewer's side for everything that moves: the lamp stands behind them, their faces would be dark.
+export const FILL = { value: 1 };
 // For everything that moves. uLamp: how much of the lamp reaches it (see Stage3D.lampAt).
 export function movingMaterial(m, lamp = { value: 1 }, key = 'moving') {
   const before = m.onBeforeCompile, k = m.customProgramCacheKey;
@@ -77,8 +84,9 @@ export function movingMaterial(m, lamp = { value: 1 }, key = 'moving') {
   m.onBeforeCompile = (s, r) => {
     before?.call(m, s, r);
     s.uniforms.uLamp = lamp;
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', 'uniform float uLamp;\n#include <common>')
-      .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n reflectedLight.directDiffuse *= uLamp; reflectedLight.directSpecular *= uLamp;');
+    s.uniforms.uFill = FILL;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', 'uniform float uLamp, uFill;\n#include <common>')
+      .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n reflectedLight.directDiffuse *= uLamp; reflectedLight.directSpecular *= uLamp;\n irradiance += uFill * vec3( 0.62, 0.66, 0.86 ) * ( 0.25 + 0.75 * max( 0.0, dot( normal, normalize( vViewPosition ) ) ) );');
   };
   m.customProgramCacheKey = () => key + (k ? k.call(m) : '');
   return m;
@@ -186,7 +194,7 @@ export class Stage3D {
       const model = models[n];
       if (!model) return;
       const g = model.geometry.clone(), light4 = new Float32Array(list.length * 4);
-      const mesh = new THREE.InstancedMesh(g, (model.baked ??= bakedMaterial(model.material, kind === 'back_wall')), list.length);
+      const mesh = new THREE.InstancedMesh(g, (model.baked ??= bakedMaterial(model.material, kind === 'back_wall', LEVEL.has(kind))), list.length);
       for (const t of [mesh.material.map, mesh.material.normalMap, mesh.material.roughnessMap]) if (t) t.anisotropy = 8;
       list.forEach((p, i) => {
         const q = p.rot;                                           // column-major 3x3
@@ -373,8 +381,8 @@ export class CameraRig {
       dist = clamp(Math.max(wide / (2 * tan * c.aspect), (deep * Math.sin(pitch)) / (2 * tan)), lerp(16, 28, this.cat), 30);
       const w = dist * tan * c.aspect * 0.62, d = dist * tan * 0.8;
       x = clamp(x, Math.min(0, b.x0 + w), Math.max(0, b.x1 - w));
-      y = clamp(y, Math.min(-1, b.y0 + d), Math.max(-1, b.y1 - d * 1.5));
-      put(g, x, y + this.cat * 1.8, z * 0.7);
+      y = clamp(y, Math.min(-1, b.y0 + d * 0.9), Math.max(-1, b.y1 - d * 1.35));
+      put(g, x, y + dist * 0.075 + this.cat * 1.2, z * 0.7);
     } else if (this.mode === 'chase' && me) {
       const sp = Math.hypot(me.vx, me.vy), want = Math.PI / 2 - Math.atan2(me.vy, me.vx);
       if (sp > 1.5) this.turn += Math.atan2(Math.sin(want - this.turn), Math.cos(want - this.turn)) * ease(1.1 * Math.min(1, sp / 5), dt);
@@ -401,6 +409,7 @@ export class CameraRig {
       dist = 27 + Math.sin(this.time * 0.043) * 2.5;
       put(g, Math.sin(this.time * 0.031) * 3, 1.5, 2.2);
     }
+    FILL.value += ((this.mode === 'close' ? 2.6 : 1) - FILL.value) * (this.snap ? 1 : ease(3, dt));
     const k = this.snap ? 1 : ease(follow, dt), s = this.snap ? 1 : ease(this.mode === 'desk' ? 1.6 : 4, dt);
     this.snap = false;
     this.at.lerp(g, k);

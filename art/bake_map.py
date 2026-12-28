@@ -274,7 +274,7 @@ def main(name, fast, spp, render_it):
     full = bake({"DIRECT"}, 4, lamp)
     d.use_shadow = True
     bounce = bake({"INDIRECT"}, spp, lamp)
-    bg.inputs[1].default_value = 0.42
+    bg.inputs[1].default_value = 0.65
     soft = bake({"DIRECT", "INDIRECT"}, spp, sky)
     bg.inputs[1].default_value = 0.0
     ray = bake({"DIRECT", "INDIRECT"}, max(16, spp // 2), beam)
