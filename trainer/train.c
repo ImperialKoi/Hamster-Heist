@@ -29,7 +29,7 @@ double now_seconds(void) {
 
 void train_defaults(TrainCfg *c) {
   *c = (TrainCfg){.threads = 4, .matches = 512, .horizon = 64, .epochs = 3, .minibatch = 8192, .save_every = 1000, .patience = 150000000,
-                  .last_stage = STAGE_COUNT - 1, .lr = 3e-4f, .gamma = 0.997f, .lambda = 0.95f, .kl = 0.012f, .lr_max = 0, .entropy = 1.0f, .variety = 0.5f, .seed = 1};
+                  .last_stage = STAGE_COUNT - 1, .lr = 3e-4f, .gamma = 0.997f, .lambda = 0.95f, .kl = 0.012f, .lr_max = 0, .entropy = 1.0f, .variety = 0.7f, .seed = 1};
   strcpy(c->dir, "runs/main");
 }
 
