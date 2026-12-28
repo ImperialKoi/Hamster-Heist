@@ -39,9 +39,23 @@ Update `TASKS.md` and `PROGRESS.md` *as you go*, not at the end. Commit locally 
 
 ## Layout and commands (PY = the real Python above)
 - `engine/` game rules, physics, bots, observations, WASM entry (C) | `maps/*.json` -> `PY maps/build_maps.py` -> `engine/maps_data.h`
-- `trainer/` AI training (C) | `art/` Blender scripts | `web/` browser game | `docs/` design and style | `tests/`
-- Build: `PY build.py [win pi5 kaggle web test]`. Tests: `PY tests/test_engine.py`, `test_obs.py`, `test_wasm.py`, `fairness.py`, `bot_stats.py`
+- `trainer/` AI training (C), `trainer/arena.c` = `hamster rate` / `solo` | `art/` Blender scripts | `web/` browser game | `docs/` design and style | `tests/`
+- `pi/`, `kaggle/` start scripts and instructions -> `PY package.py` -> `dist/` | `Play.bat` starts the game for the user
+- Build: `PY build.py [win pi5 kaggle web test arena]` (`arena.exe` = the same program under another name, for use while a training keeps `hamster.exe` busy)
 - Train: `build/hamster.exe train --run runs/NAME --threads 8 --hours 0.5` (continues an existing run). Leave cores free for other work.
-- Art: `bash art/bl.sh art/make_props.py -- NAME` builds one prop, preview in `art/build/preview/`; `PY art/bake_maps.py [map] [--fast]` bakes the light of a map. Guide: `art/README.md`
-- Browser: `PY serve.py`; module contracts in `docs/CLIENT.md`; `PY tests/test_client.py runs/NAME` (replays and AI in the browser), `PY tests/habits.py runs/NAME 8 self` (what does the AI do?), `PY tests/test_arm.py` (Pi binary in an emulator)
-- Any change to rules or maps: rebuild `test` and `web`, run all tests.
+- Put a training into the game: `PY publish.py runs/NAME [runs/OTHER ...] [--force]` -> `web/ai/`, `web/replays/` (rivals, ghosts, race, highlights)
+- Art: `bash art/bl.sh art/make_props.py -- NAME` builds one prop, preview in `art/build/preview/`; `PY art/bake_maps.py [map] [--fast]` bakes the light of a map
+  (needed after any change to one of its props, full quality 1-10 min each); `PY tests/portraits.py` renders the portraits. Guide: `art/README.md`
+- Browser: `PY serve.py`; module contracts and flow in `docs/CLIENT.md`
+
+### Tests (run independent ones at the same time)
+| Command | What |
+|---|---|
+| `PY tests/test_engine.py`, `test_obs.py`, `test_learn.py`, `test_wasm.py`, `test_arm.py` | rules, observations, gradients, browser = Windows = Pi bit for bit |
+| `PY tests/fairness.py`, `bot_stats.py` | no side is favoured; pace of a match |
+| `PY tests/test_game.py [menus duel lessons replays mash soak pad]` | plays the finished game like a person, 1-2 min |
+| `PY tests/test_sound.py`, `test_lab.py`, `test_package.py [--no-build]`, `test_client.py runs/NAME` | sound, lab page, packages and Pi scripts, replays of a run |
+| `PY tests/perf.py [2560x1600]`, `shots_ui.py [names]`, `look.py OUT.png PAGE --js ...` | smoothness, pictures of menus, pictures of anything |
+| `PY tests/habits.py runs/NAME 8 self` | what does the AI do? |
+- Any change to rules or maps: rebuild `test` and `web`, run all tests, retrain (the rules id changes, old brains and replays no longer fit).
+- Rules id now: `e9f70802c26d`.
