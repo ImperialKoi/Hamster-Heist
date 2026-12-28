@@ -33,31 +33,31 @@
   "file": "replays/03-the-fullest-pantry.json",
   "title": "The fullest pantry",
   "stage": 8,
-  "round": 152336,
-  "why": "most lead changes so far",
-  "seconds": 180.0,
+  "round": 431000,
+  "why": "every so many rounds",
+  "seconds": 174.12,
   "points": [
-   2150,
-   2750
+   3000,
+   2400
   ],
-  "winner": 1,
-  "lead_changes": 17,
-  "comeback": 650
+  "winner": 0,
+  "lead_changes": 12,
+  "comeback": 550
  },
  {
   "file": "replays/04-the-latest-night.json",
   "title": "The latest night",
   "stage": 8,
-  "round": 358000,
+  "round": 487000,
   "why": "every so many rounds",
   "seconds": 180.0,
   "points": [
-   2350,
-   2000
+   600,
+   850
   ],
-  "winner": 0,
-  "lead_changes": 9,
-  "comeback": 1000
+  "winner": 1,
+  "lead_changes": 2,
+  "comeback": 250
  },
  {
   "file": "replays/05-the-very-first-night.json",
@@ -123,9 +123,9 @@
   "file": "replays/09-record-climb.json",
   "title": "Record: Climb",
   "stage": 4,
-  "round": 36683,
+  "round": 473517,
   "why": "fastest finish so far",
-  "seconds": 14.08,
+  "seconds": 12.67,
   "points": [
    1000,
    0

@@ -9,9 +9,9 @@
    "wear": null,
    "line": "Found a ball. Likes the ball.",
    "brain": "ai/crumb.brain",
-   "elo": 469,
-   "round": 8770,
-   "hours": 0.02,
+   "elo": 308,
+   "round": 47105,
+   "hours": 0.11,
    "heat": 1.0
   },
   {
@@ -22,9 +22,9 @@
    "wear": null,
    "line": "Counts to three. Then starts again.",
    "brain": "ai/pip.brain",
-   "elo": 683,
-   "round": 133768,
-   "hours": 0.37,
+   "elo": 588,
+   "round": 127792,
+   "hours": 0.31,
    "heat": 1.0
   },
   {
@@ -35,9 +35,9 @@
    "wear": null,
    "line": "Never met a seed they did not like.",
    "brain": "ai/biscuit.brain",
-   "elo": 826,
-   "round": 101889,
-   "hours": 0.22,
+   "elo": 680,
+   "round": 133768,
+   "hours": 0.37,
    "heat": 1.0
   },
   {
@@ -48,9 +48,9 @@
    "wear": "patch_button",
    "line": "Lost one eye, found every shortcut.",
    "brain": "ai/button.brain",
-   "elo": 910,
-   "round": 151495,
-   "hours": 0.58,
+   "elo": 834,
+   "round": 147510,
+   "hours": 0.53,
    "heat": 1.0
   },
   {
@@ -61,9 +61,9 @@
    "wear": "hat_paper",
    "line": "Every desk is an ocean.",
    "brain": "ai/captain.brain",
-   "elo": 1193,
-   "round": 274073,
-   "hours": 1.18,
+   "elo": 1013,
+   "round": 169287,
+   "hours": 0.75,
    "heat": 1.0
   },
   {
@@ -74,9 +74,9 @@
    "wear": "hat_beanie",
    "line": "Warm ears, cold nerves.",
    "brain": "ai/woolly.brain",
-   "elo": 1228,
-   "round": 361240,
-   "hours": 1.57,
+   "elo": 1213,
+   "round": 214862,
+   "hours": 0.94,
    "heat": 1.0
   },
   {
@@ -87,9 +87,9 @@
    "wear": "scarf_felt",
    "line": "Takes your walnut, says thank you.",
    "brain": "ai/duchess.brain",
-   "elo": 1255,
-   "round": 393219,
-   "hours": 2.18,
+   "elo": 1264,
+   "round": 274073,
+   "hours": 1.18,
    "heat": 1.0
   },
   {
@@ -100,9 +100,9 @@
    "wear": "crown_foil",
    "line": "Has practised every single night.",
    "brain": "ai/foil.brain",
-   "elo": 1274,
-   "round": 396671,
-   "hours": 2.24,
+   "elo": 1406,
+   "round": 443883,
+   "hours": 2.69,
    "heat": 1.0
   }
  ]

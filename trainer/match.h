@@ -14,6 +14,7 @@ typedef struct {              // everything needed to judge a match and to save 
   int stored[2][KINDS];
   Totals tot[2];
   uint64_t seed, hash;
+  bool moved;                 // practice start: somewhere else than at home. Cannot be replayed and does not count
   bool varied;                // the rival was not one of the fixed yardsticks: does not count for the strength
   float score;                // sum of rewards of the learner (hamster `side`)
   int n;                      // decisions
@@ -24,6 +25,7 @@ typedef struct {              // how new matches are set up. Written by the main
   float stage_p[STAGE_COUNT];
   float self_p, bot_p;        // in duels: chance to play itself, a scripted bot. The rest goes to older versions
   float bot_kind_p[BOT_COUNT];
+  float scatter;              // share of solo matches with a practice start; half as many duels
   float variety;              // share of bots with a random character, and of older versions that play less carefully
 #define ACTIVE 4
   int active[ACTIVE], n_active;  // league slots currently playing

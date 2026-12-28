@@ -67,6 +67,22 @@ static float list_done(const Game *g, int i, const RewardCfg *c) {
   return c->list * (float)fullness(g, i) / (float)(1000 * parts);
 }
 
+// Practice start: the hamster wakes up somewhere on the map, often close to a berry. Otherwise it can take ages, or for ever, until it tries
+// something for the first time that looks dangerous (one run never went for the berry at the end of the ruler).
+static void scatter(Match *m, int i) {
+  Game *g = &m->g;
+  const World *w = g->w;
+  int perch = w->def->n_perches && rng_f(&m->rng) < 0.6f ? rng_int(&m->rng, w->def->n_perches) : -1;
+  for (int tries = 0; tries < 400; tries++) {
+    int x = rng_int(&m->rng, w->gw), y = rng_int(&m->rng, w->gh);
+    if (!w->stand[y][x] || w->boing[y][x] || (w->def->nest_r > 0 && w->home[i][y][x] == FAR)) continue;
+    if (perch >= 0 && w->climb[perch][y][x] > 7 * 8) continue;  // a way of at most 7 units
+    g->b[i].p = V(w->gx + (float)x * G, w->gy + (float)y * G, w->top[y][x] + BALL_R + 0.03f);
+    m->r.moved = true;
+    return;
+  }
+}
+
 void match_begin(Match *m, const Plan *p) {
   Rng rng = m->rng;
   memset(m, 0, offsetof(Match, r) + offsetof(Result, log));  // all but the long button log
@@ -89,6 +105,9 @@ void match_begin(Match *m, const Plan *p) {
       if (rng_f(&m->rng) < 0.6f * p->variety) m->foe_heat = 1.0f + 2.0f * rng_f(&m->rng), r->varied = true;
     }
   }
+  if (rng_f(&m->rng) < p->scatter * (m->g.n_players == 2 ? 0.5f : 1.0f))
+    for (int i = 0; i < m->g.n_players; i++)
+      if (match_learns(m, i)) scatter(m, i);
   for (int i = 0; i < 2; i++) eyes_reset(&m->eyes[i], &m->g, i);
 }
 

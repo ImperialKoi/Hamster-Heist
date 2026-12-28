@@ -10,6 +10,7 @@ typedef struct {
   double hours;           // stop after this long, 0 = never
   int first_stage, last_stage;
   float lr, gamma, lambda, kl;
+  float scatter;          // share of matches that start somewhere on the map instead of at home, 0..1
   float variety;          // how often sparring partners get a random character, 0..1
   float lr_max, entropy;  // upper limit of the learning rate (0 = falls slowly by itself), factor for the bonus for being unpredictable
   uint64_t seed;

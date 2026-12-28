@@ -24,6 +24,11 @@
    "round": 60468,
    "hours": 0.1,
    "brain": "ai/evo-5.brain"
+  },
+  {
+   "round": 443883,
+   "hours": 2.69,
+   "brain": "ai/evo-6.brain"
   }
  ]
 }

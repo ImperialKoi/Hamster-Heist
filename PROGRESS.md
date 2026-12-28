@@ -103,3 +103,8 @@ Decisions:
 - **Reading the code found what tests had not**: rematch followed the rival, R twice left ghosts on the desk, a missing file left the cover closed. All tested now.
 - Windows animation effects are off on this PC, so Chrome reports "reduced motion" and the game starts in its calm style. Test the lively one with
   `localStorage` settings `calm: false`.
+- **Final comparison** (from t3's continuation, 45 min each): variety among sparring partners 1339 points and 76.6 % against the bots, without 1313 and 71.5 %. Default: on.
+- **The run from zero got stuck in lesson 4** (climb): 25 % because it only ever fetched the two easy berries of four. `tmp/perch.py` counted which berries are taken.
+  Cure: practice starts (`--scatter`, default 0.35). The stuck run continued with them clicked after 18 M decisions, two new runs needed 17 M and 29 M for that lesson.
+  Lesson 2 also became much quicker (1,700-2,100 rounds instead of 3,600-13,000). Always check a run from zero after changing the trainer: the Pi will do exactly that.
+- `runs/pc-test` = t3 + its continuations xc and y1 joined into one story (3 h, 487,447 rounds). The shipped rivals come from it and from t4.

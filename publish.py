@@ -137,7 +137,12 @@ def main():
     for k in range(8):                                    # evenly spaced from the weakest to the best
         want = low + (best["elo"] - low) * k / 7
         rest = [b for b in left if not ladder or b["elo"] > ladder[-1]["elo"] + 12] or left
-        b = best if k == 7 else min(rest, key=lambda b: abs(b["elo"] - want))
+        older = [b for b in rest if b["round"] < best["round"] and (not ladder or b["round"] > ladder[-1]["round"])]   # stronger should also mean older
+        b = min(older or rest, key=lambda b: abs(b["elo"] - want))
+        if k == 7:
+            b = best
+        elif older and abs(b["elo"] - want) > 90:
+            b = min(rest, key=lambda b: abs(b["elo"] - want))
         ladder.append(b)
     os.makedirs(os.path.join(AI, "history"))
     os.makedirs(REPLAYS)

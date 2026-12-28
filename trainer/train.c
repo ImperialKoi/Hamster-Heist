@@ -29,7 +29,7 @@ double now_seconds(void) {
 
 void train_defaults(TrainCfg *c) {
   *c = (TrainCfg){.threads = 4, .matches = 512, .horizon = 64, .epochs = 3, .minibatch = 8192, .save_every = 1000, .patience = 150000000,
-                  .last_stage = STAGE_COUNT - 1, .lr = 3e-4f, .gamma = 0.997f, .lambda = 0.95f, .kl = 0.012f, .lr_max = 0, .entropy = 1.0f, .variety = 0.7f, .seed = 1};
+                  .last_stage = STAGE_COUNT - 1, .lr = 3e-4f, .gamma = 0.997f, .lambda = 0.95f, .kl = 0.012f, .lr_max = 0, .entropy = 1.0f, .scatter = 0.35f, .variety = 0.7f, .seed = 1};
   strcpy(c->dir, "runs/main");
 }
 
@@ -329,6 +329,7 @@ static void make_plan(Rng *rng) {
   float wins = average(T.s.school[s].good, T.s.school[s].n);
   p->self_p = 0.55f;
   p->variety = T.c.variety;
+  p->scatter = T.c.scatter;
   p->bot_p = s >= 6 && T.s.school[s].n > 100 ? fmaxf(0.08f + 0.2f * p->variety, 0.3f - 0.25f * wins) : 0.3f;   // people play differently from its own kind, so never without bots
   float kinds[BOT_COUNT] = {0.02f, 0.16f, 0.22f, 0.3f, 0.3f};
   if (s == 7) {  // The whole list is a lot at once: practise it with a rival that just sits there, until that works.
@@ -473,9 +474,9 @@ static void book(const Result *r) {
   int full = 0;
   for (int k = 0; k < KINDS; k++) full += STAGES[r->stage].need[k] ? 1000 : 0;
   bool finished = duel ? r->winner >= 0 && r->points[r->winner] >= full : r->points[0] >= full;
-  bool idle = duel && r->foe == FOE_BOT && r->bot == BOT_IDLE, practice = idle || r->varied;
-  if (idle && r->stage == STAGE_COUNT - 1) T.s.alone += 0.01f * ((float)(finished && won) - T.s.alone);
-  if (!duel || (r->foe == FOE_BOT && !practice)) {
+  bool idle = duel && r->foe == FOE_BOT && r->bot == BOT_IDLE, practice = idle || r->varied || r->moved;
+  if (idle && !r->moved && r->stage == STAGE_COUNT - 1) T.s.alone += 0.01f * ((float)(finished && won) - T.s.alone);
+  if (!practice && (!duel || r->foe == FOE_BOT)) {
     s->good[s->at] = duel ? (won ? 1.0f : r->winner < 0 ? 0.5f : 0.0f) : finished;
     s->secs[s->at] = (float)r->ticks / TICK_HZ;
     s->at = (s->at + 1) % WINDOW;
@@ -487,17 +488,19 @@ static void book(const Result *r) {
     T.s.elo += 2.0f * (got - 1.0f / (1.0f + powf(10.0f, (foe - T.s.elo) / 400.0f)));
     if (o && o->round == r->foe_round) o->wins += (got - o->wins) * 0.04f, o->games++;
   }
-  if (round % T.c.save_every == 0) save_replay(r, round, "round", "every so many rounds");
+  static bool due;  // the thousandth match is saved, or the first one after it that can be played back
+  if (round % T.c.save_every == 0) due = true;
+  if (due && !r->moved) save_replay(r, round, "round", "every so many rounds"), due = false;
   // Records. A new one must be clearly better, so that a day of training does not leave thousands of files.
   if (finished && !practice && (!s->fastest || r->ticks < s->fastest - TICK_HZ / 4)) {
     s->fastest = r->ticks;
     save_replay(r, round, "fastest", "fastest finish so far");
   }
-  if (duel && r->foe != FOE_BOT && r->winner >= 0 && r->deficit > s->comeback && s->matches > 200) {
+  if (duel && !r->moved && r->foe != FOE_BOT && r->winner >= 0 && r->deficit > s->comeback && s->matches > 200) {
     s->comeback = r->deficit;
     save_replay(r, round, "comeback", "biggest comeback so far");
   }
-  if (duel && r->foe != FOE_BOT && r->lead_changes > s->swings && s->matches > 200) {
+  if (duel && !r->moved && r->foe != FOE_BOT && r->lead_changes > s->swings && s->matches > 200) {
     s->swings = r->lead_changes;
     save_replay(r, round, "thriller", "most lead changes so far");
   }
