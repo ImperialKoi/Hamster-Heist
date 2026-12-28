@@ -437,6 +437,26 @@ export class Walnut {
   dispose() { release(this.stage.actors, this.group, this.disc); }
 }
 
+// The walnut of a ghost: every hamster in a race pushes its own.
+class GhostNut {
+  constructor(stage, model, color) {
+    this.stage = stage;
+    this.mesh = new THREE.Mesh(model.geometry, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.45), map: model.material.map, transparent: true, opacity: 0.42, depthWrite: false }));
+    stage.actors.add(this.mesh);
+    this.track = new Track();
+  }
+  tick(nut) { this.track.push(nut); }
+  draw(dt, alpha, nut) {
+    this.mesh.visible = !!nut.live;
+    const t = this.track.at(alpha);
+    put(this.mesh.position, t.x, t.y, t.z);
+    W.set(-nut.vy, 0, -nut.vx);
+    const w = W.length();
+    if (w > 0.01) this.mesh.quaternion.premultiply(Q.setFromAxisAngle(W.divideScalar(w), (w / NUT_R) * dt)).normalize();
+  }
+  dispose() { release(this.stage.actors, this.mesh); }
+}
+
 // -------------------------------------------------------------------------------------------------------------- pantries
 // What has been stored piles up along the walls of the matchbox. When the nest is open for raids, a paper flag pops up.
 export class Pantry {
@@ -640,7 +660,7 @@ export class Show {
     const g = match.game, st = g.stage;
     this.map = st.mapIndex;
     this.hamsters = g.balls.map((b, i) => new HamsterActor(stage, looks[i], { side: i }));
-    this.ghosts = ghosts.map((q) => ({ ...q, player: q.player ?? 0, actor: new HamsterActor(stage, q.look, { ghost: true }) }));
+    this.ghosts = ghosts.map((q) => ({ ...q, player: q.player ?? 0, actor: new HamsterActor(stage, q.look, { ghost: true }), nut: st.lying[NUT] ? new GhostNut(stage, models.walnut, q.look.color) : null }));
     this.food = new Food(stage, models, g);
     this.walnut = st.lying[NUT] ? new Walnut(stage, models.walnut) : null;
     this.pantries = st.touch ? [] : g.balls.map((b, i) => new Pantry(stage, stage.map, i, models, looks[i].color));
@@ -653,7 +673,7 @@ export class Show {
   tick(events) {
     const g = this.match.game;
     g.balls.forEach((b, i) => this.hamsters[i].tick(b));
-    for (const q of this.ghosts) q.actor.tick(q.match.game.balls[q.player]);
+    for (const q of this.ghosts) { q.actor.tick(q.match.game.balls[q.player]); q.nut?.tick(q.match.game.nut); }
     this.food.tick(g);
     this.walnut?.tick(g.nut);
     this.pantries.forEach((p, i) => p.set(g.balls[i], this.food, this.hamsters[1 - i]));
@@ -675,7 +695,11 @@ export class Show {
   draw(dt, alpha) {
     const g = this.match.game;
     g.balls.forEach((b, i) => this.hamsters[i].draw(dt, alpha, b, this.map));
-    for (const q of this.ghosts) q.actor.draw(dt, q.match.game.done ? 1 : alpha, q.match.game.balls[q.player], this.map);
+    for (const q of this.ghosts) {
+      const a = q.match.game.done ? 1 : alpha;
+      q.actor.draw(dt, a, q.match.game.balls[q.player], this.map);
+      q.nut?.draw(dt, a, q.match.game.nut);
+    }
     this.food.draw(dt, alpha, g);
     this.walnut?.draw(dt, alpha, g.nut, this.map);
     this.pantries.forEach((p, i) => p.draw(dt, g.balls[i].open));
@@ -695,7 +719,7 @@ export class Show {
   }
 
   dispose() {
-    for (const a of [...this.hamsters, ...this.ghosts.map((q) => q.actor), this.food, this.walnut, ...this.pantries, this.cat]) a?.dispose();
+    for (const a of [...this.hamsters, ...this.ghosts.flatMap((q) => [q.actor, q.nut]), this.food, this.walnut, ...this.pantries, this.cat]) a?.dispose();
     this.fx?.clear();
     this.stage.rig.cat = 0;
   }
