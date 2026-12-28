@@ -62,7 +62,7 @@ save() {{ echo $round > $run/count; printf 'HHSAVE2 pretend %s END!' $round > $r
 trap 'save; echo "Saved after 1.50 hours of training, round $round."; exit 0' INT TERM
 echo "Continuing $run"; while :; do round=$((round + 1000)); save; echo "   1.50 h  round $round  stage 3"; sleep 0.4; done
 """)
-    env = dict(os.environ, SYS="/nowhere", UNIT_DIR="/nowhere", MSYS_NO_PATHCONV="1")
+    env = dict(os.environ, SYS="/nowhere", UNIT_DIR="/nowhere")
     sh = lambda *a, t=40: subprocess.run([BASH, *a], cwd=d, env=env, capture_output=True, text=True, encoding="utf8", errors="replace", timeout=t)
     if subprocess.run([BASH, "-c", "command -v flock"], capture_output=True).returncode:  # Git Bash has none, but its Perl can do the same
         os.makedirs(os.path.join(d, "bin"))
