@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hamster Heist</title>
+<meta name="description" content="Two hamsters, one desk, one night: fill your pantry before sunrise, and before the AI does.">
+<link rel="icon" href="assets/icons/ball_ginger.webp">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/ui.css">
+<style>
+  html, body { height: 100%; overflow: hidden; background: #0f1226; }
+  #view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
+  #ui { position: fixed; inset: 0; pointer-events: none; user-select: none; }
+  #cover { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; background: #14162b; color: #f6ebd3; font: 400 26px var(--hand); transition: opacity .6s; z-index: 9; }
+  #cover.gone { opacity: 0; pointer-events: none; }
+  #cover i { width: 46px; height: 46px; border-radius: 50%; border: 5px solid #e08a3c; border-top-color: #e08a3c33; animation: roll 1s linear infinite; }
+  #cover p { margin: 0; max-width: 30em; text-align: center; }
+  @keyframes roll { to { rotate: 1turn; } }
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="ui"></div>
+<div id="cover"><i></i><p>Switching on the lamp ...</p></div>
+<script type="module" src="js/main.js"></script>
+<noscript>Hamster Heist needs JavaScript and WebGL 2.</noscript>
+</body>
+</html>

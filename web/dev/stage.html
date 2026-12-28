@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>stage test</title><base href="../">
+<style>body{margin:0;background:#111;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<canvas id="view"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import * as E from '/js/engine.js';
+import { Stage3D } from '/js/stage3d.js';
+const q = new URLSearchParams(location.search);
+await E.loadEngine('/engine.wasm');
+const s = window.stage = new Stage3D(document.getElementById('view'), { quality: 'high' });
+window.THREE = THREE; window.E = E;
+await s.load(q.get('map') || 'desk');
+s.night(+(q.get('night') || 0));
+window.draw = (mode = 'desk', people = [], secs = 0) => { s.rig.mode = mode; s.rig.time = secs; s.rig.snap = true; s.rig.update(0.016, people); s.render(); };
+draw(q.get('mode') || 'drift', [{ x: +(q.get('x') || 0), y: +(q.get('y') || 0), z: 0.5, vx: 0, vy: 0 }], 20);
+window.ready = true;
+</script>

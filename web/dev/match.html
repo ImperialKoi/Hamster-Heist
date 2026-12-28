@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><title>match test</title><base href="../">
+<style>@font-face{font-family:Baloo;src:url(fonts/Baloo2.ttf);font-weight:400 800}body{margin:0;background:#111;overflow:hidden;font-family:Baloo}canvas{display:block;width:100vw;height:100vh}</style>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<canvas id="view"></canvas>
+<script type="module">
+// ?stage=8&seed=1&a=forager&b=raider   go(seconds) plays on, shot(mode) draws with settled animation
+import * as THREE from 'three';
+import * as E from '/js/engine.js';
+import { Stage3D } from '/js/stage3d.js';
+import { Show, loadActors, TEAM } from '/js/actors.js';
+import { Fx } from '/js/fx.js';
+const q = new URLSearchParams(location.search);
+await document.fonts.load('800 20px Baloo');
+await E.loadEngine('/engine.wasm');
+await loadActors();
+const st = +(q.get('stage') || 8) - 1, S = E.STAGES[st];
+const stage = window.stage = new Stage3D(document.getElementById('view'), { quality: q.get('quality') || 'high' });
+await stage.load(S.map);
+const player = async (n) => n.endsWith('.brain') ? new E.BrainPlayer(await E.loadBrain(n)) : new E.BotPlayer(n);
+const ps = [await player(q.get('a') || 'raider')]; if (S.players > 1) ps.push(await player(q.get('b') || 'raider'));
+const match = window.match = new E.Match(st, ps, +(q.get('seed') || 5));
+const fx = window.fx = new Fx(stage);
+const looks = [{ color: TEAM[0], coat: q.get('coatA') || 'ginger', wear: q.get('wearA') }, { color: TEAM[1], coat: q.get('coatB') || 'slate', wear: q.get('wearB') }];
+const show = window.show = await Show.create(stage, match, looks, [], fx);
+window.E = E; window.THREE = THREE;
+window.go = (secs, until) => { const n = Math.round(secs * 60); for (let i = 0; i < n && !match.game.done; i++) { const ev = match.tick(); show.tick(ev); show.draw(1 / 60, 1); stage.rig.update(1 / 60, show.people(0)); if (until && ev.some((e) => e.type === until)) return i / 60; } return match.game.tick / 60; };
+window.shot = (mode = 'desk') => { stage.rig.mode = mode; stage.rig.snap = true; stage.rig.update(0.001, show.people(0)); stage.night(match.game.night); stage.render(0.001); return stage.renderer.info.render.calls + ' calls, ' + stage.renderer.info.render.triangles + ' triangles'; };
+go(+(q.get('t') || 0.5)); shot(q.get('mode') || 'desk');
+window.ready = true;
+</script>
