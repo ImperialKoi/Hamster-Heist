@@ -730,6 +730,7 @@ export class Sound {
     if (now - (this.last[key] ?? -1) < (e.type === 'STORE' || e.type === 'GRAB' ? 0 : .04)) return;                                  // a ball stuck between two things
     this.last[key] = now;
     if (load !== undefined) h.load = load;
+    if (!(h.load >= 0)) h.load = 0;
     EVENTS[e.type](this, e, { me, pan, full, gain: near * (me ? 1 : amp(-5)), far: !me }, h);
   }
   ui(name) {
@@ -831,6 +832,8 @@ export class Sound {
   }
   play(name, { kind = 0, gain = 1, pan = 0, at = 0, far = false, loose = .03 } = {}) {
     const ctx = this.ctx, now = ctx.currentTime, takes = CLIPS[name][1];
+    kind = clamp(kind | 0, 0, CLIPS[name][0] - 1);                          // a nonsense number would spoil the whole mix for good
+    if (!(gain >= 0 && Math.abs(pan) <= 1 && at >= 0)) return;
     this.voices = this.voices.filter((v) => v.end > now);
     if (gain < .02) return;
     if (this.voices.length >= VOICES) this.stop(this.voices.reduce((a, b) => (b.weight < a.weight ? b : a)));                        // the least important one makes room
