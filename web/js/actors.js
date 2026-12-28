@@ -328,7 +328,6 @@ export class Food {
     game.items.forEach((it, i) => {
       const s = this.slot[i], k = it.kind;
       if (k !== s.kind || (k >= 0 && (Math.abs(it.x - s.x) > 0.01 || Math.abs(it.y - s.y) > 0.01))) {
-        if (s.kind >= 0 && !s.fly) this.taken = s;
         Object.assign(s, { kind: k, total: Math.max(1, it.wake), x: it.x, y: it.y, z: it.z, turn: noise(i + it.x * 3.1) * 6.28, born: this.time, fall: Math.abs(it.fromX - it.x) + Math.abs(it.fromY - it.y) < 0.01 });
         s.lamp = k >= 0 ? this.stage.lampAt(this.map, it.x, it.y, it.z + 0.15) : 0;
       }
@@ -479,7 +478,7 @@ export class Pantry {
     put(o.position, this.at[0] + this.dir * -2.2, this.at[1] + 2.2, this.at[2]);
     return o;
   }
-  set(ball, food) {
+  set(ball, food, raider) {
     for (let k = 0; k < 3; k++) {
       const n = ball.stored(k);
       while (this.count[k] < n) {
@@ -499,11 +498,12 @@ export class Pantry {
       }
       while (this.count[k] > n) {                                   // raided
         this.count[k]--;
-        if (k === NUT) this.stage.actors.remove(this.nuts.pop());
+        if (k === NUT) release(this.stage.actors, this.nuts.pop());
         else {
           const i = this.items.findLastIndex((q) => q.kind === k);
-          food.pantry.splice(food.pantry.indexOf(this.items[i]), 1);
-          this.items.splice(i, 1);
+          const [it] = this.items.splice(i, 1);
+          food.pantry.splice(food.pantry.indexOf(it), 1);
+          if (raider) food.grab(k, it.x, it.y, it.z, raider);         // into somebody else's cheeks
         }
       }
     }
@@ -625,11 +625,12 @@ export class Cat {
 
 // ----------------------------------------------------------------------------------------------------------------- show
 // One match on the stage. looks: one per side; ghosts: [{ match, look, player: index in that match }] see-through extra hamsters of other games.
+let catEyes;
 export class Show {
   static async create(stage, match, looks, ghosts = [], fx = null) {
     const need = ['seed', 'berry', 'walnut', 'cat_paw', 'cat_head'];
     const [seed, berry, walnut, paw, head] = await Promise.all(need.map(loadProp));
-    const eyes = match.game.stage.cat ? await (await fetch('assets/props/cat_head.json')).json() : null;
+    const eyes = match.game.stage.cat ? await (catEyes ??= fetch('assets/props/cat_head.json').then((r) => r.json())) : null;
     return new Show(stage, match, looks, ghosts, fx, { seed, berry, walnut, paw, head }, eyes);
   }
   constructor(stage, match, looks, ghosts, fx, models, eyes) {
@@ -655,7 +656,7 @@ export class Show {
     for (const q of this.ghosts) q.actor.tick(q.match.game.balls[q.player]);
     this.food.tick(g);
     this.walnut?.tick(g.nut);
-    this.pantries.forEach((p, i) => p.set(g.balls[i], this.food));
+    this.pantries.forEach((p, i) => p.set(g.balls[i], this.food, this.hamsters[1 - i]));
     for (const e of events) this.react(e);
   }
 

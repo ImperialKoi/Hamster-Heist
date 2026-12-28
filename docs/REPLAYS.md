@@ -57,6 +57,10 @@ A real one, with the long lists cut short:
 | `step`, `buttons` | **The match itself**: one text per hamster, one letter for every `step` ticks. A tick is 1/60 second, so 12 letters are one second. |
 | `track` | The way everything rolled, for drawing and statistics. Not needed for playing back. |
 
+**Matches of people.** *Watch it* after a match, then *Save*, gives you such a file, too. Instead of `step` and `buttons` it has `exact`: for each hamster the
+buttons of every single tick as base64 of 16-bit numbers (little-endian), because people do not decide in steps of 5 ticks. Bits 0-7: direction
+(0 = right, 64 = away from you, 256 = a full circle), 8: rolling, 9: jump, 10: dash. The players have `kind` `name`.
+
 **The letters.** Look up the position of the letter in
 `0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-*/=_` (the first one is 0):
 

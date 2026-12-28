@@ -102,6 +102,8 @@ class Part:
         b.eval("game.run.speed = 60, 1"); self.until("game.screens.open === 'result'", 40)
         b.eval("game.act('watch')"); self.until("game.run?.mode === 'replay' && game.run.state === 'play'", 20)
         self.check("the match just played can be watched, exactly", b.eval("game.run.same"))
+        name = b.eval("(() => { const c = HTMLAnchorElement.prototype.click; let got; HTMLAnchorElement.prototype.click = function () { got = this.download; }; document.querySelector('.reel .keep').click(); HTMLAnchorElement.prototype.click = c; return got; })()")
+        self.check("and saved as a file", (name or "").startswith("hamster-heist-you-vs-") and name.endswith(".json"), name)
         b.eval("game.run.controls.seek(5000)"); time.sleep(.6)
         self.check("jumping in a replay", 5000 <= b.eval("game.run.game.tick") < 5200, b.eval("game.run.game.tick"))
         for _ in range(4): self.press("KeyC")

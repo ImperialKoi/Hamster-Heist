@@ -384,7 +384,7 @@ async function race({ index, join = false }) {
   if (!join) hud.hint('Any seed you want, too? Press Enter to join the race', ['Enter']);
 }
 
-async function replay({ url, json }) {
+async function replay({ url, json, own = false }) {
   json = json || (await getJson(url));
   if (!(json?.buttons || json?.exact) || json.game !== 'Hamster Heist') return hud.stamp('Not a replay', { tone: 'bad' });
   screens.hide();
@@ -409,12 +409,19 @@ async function replay({ url, json }) {
   const views = ['desk', 'chase', 'chase2', 'orbit'];
   let view = 0;
   const camera = () => { view = (view + 1) % (q.game.stage.players > 1 ? 4 : 2); q.view = views[view] === 'chase2' ? 'chase' : views[view]; q.follow = views[view] === 'chase2' ? 1 : undefined; q.solo = views[view].startsWith('chase'); stage.rig.mode = q.view; };
-  q.controls = { seek, speed: (x) => (q.speed = x), pause: () => (q.paused = !q.paused), camera, exit: () => showTheatre() };
+  q.controls = { seek, speed: (x) => (q.speed = x), pause: () => (q.paused = !q.paused), camera, exit: () => showTheatre(), save: own && (() => download(json)) };
   sound.quiet(false);
   q.begin(false);
   q.told = true;                                                   // stays on the last picture
   hud.replay({ ticks: q.ticks, log: q.log, marks: q.marks, players: q.names, on: q.controls });
   if (old || !q.same) hud.hint('This one was recorded with other rules, so it may take a wrong turn.');
+}
+function download(json) {
+  const a = document.createElement('a'), when = new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(json)], { type: 'application/json' }));
+  a.download = `hamster-heist-${json.players.map((p) => p.name).join('-vs-').toLowerCase().replace(/[^a-z0-9-]+/g, '-')}-${when}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 // Moments worth jumping to, found by playing the replay once
 function marksOf(json) {
@@ -473,7 +480,7 @@ const acts = {
   next: () => { if (run.mode === 'duel' && !run.fromStages) duel({ rung: suggested().rung, stage: run.stage }); else if (run.stage < DESK) solo({ index: run.stage + 1 }); else showTitle(); },
   leave: () => (run?.fromStages || run?.mode === 'stage' ? showTitle().then(() => openScreen('stages')) : showTitle()),
   watch: () => {                                                   // the match just played, as a replay
-    replay({ json: run.match.record(run.names.map((name) => ({ kind: 'name', name }))) });
+    replay({ own: true, json: run.match.record(run.names.map((name) => ({ kind: 'name', name }))) });
   },
 };
 const NEEDS_RUN = new Set(['resume', 'restart', 'again', 'next', 'watch']);

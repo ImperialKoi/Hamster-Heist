@@ -302,7 +302,7 @@ class Reel {
     this.el = make('reel paper', `<i class="tape"></i><i class="tape"></i><button class="btn play" aria-label="Play or pause"><svg viewBox="0 0 24 24"><path class="go" d="M7 4.500v15L20 12Z"/><path class="hold" d="M6 4h4.500v16H6ZM13.500 4H18v16h-4.500Z"/></svg></button>
       <div class="graph"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${duel ? `<path class="line1" d="${curve(1)}"/>` : ''}<path class="line0" d="${curve(0)}"/></svg><div class="pins"></div><i class="head"></i></div>
       <div class="when"><b></b><small>of ${clock(ticks / 60)}</small></div><div class="speeds">${SPEEDS.map((x) => `<button data-x="${x}">${x === 0.5 ? '&frac12;' : x}&times;</button>`).join('')}</div>
-      <button class="btn quiet cam" title="Camera"><kbd>C</kbd>Camera</button><button class="btn quiet out" title="Leave"><kbd>Esc</kbd>Close</button><div class="names"></div>`);
+      ${on.save ? '<button class="btn quiet keep" title="Save this match as a file">Save</button>' : ''}<button class="btn quiet cam" title="Camera"><kbd>C</kbd>Camera</button><button class="btn quiet out" title="Leave"><kbd>Esc</kbd>Close</button><div class="names"></div>`);
     const q = (s) => this.el.querySelector(s), graph = q('.graph');
     this.head = q('.head');
     this.time = q('.when b');
@@ -312,6 +312,7 @@ class Reel {
     q('.play').onclick = () => on.pause();
     q('.cam').onclick = () => on.camera();
     q('.out').onclick = () => on.exit();
+    if (on.save) q('.keep').onclick = () => on.save();
     this.speeds.forEach((b) => { b.onclick = () => on.speed(+b.dataset.x); });
     const seek = (e) => { const r = graph.getBoundingClientRect(); on.seek(Math.round(clamp((e.clientX - r.left) / r.width) * ticks)); };
     graph.onpointerdown = (e) => { graph.setPointerCapture(e.pointerId); seek(e); };
