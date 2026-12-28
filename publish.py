@@ -251,7 +251,7 @@ def main():
     shutil.rmtree(NEW, ignore_errors=True)
     size = sum(os.path.getsize(p) for d in (os.path.join(WEB, "ai"), os.path.join(WEB, "replays")) for p in glob.glob(d + "/**/*", recursive=True) if os.path.isfile(p))
     print(f"web/ai and web/replays: {size / 1e6:.1f} MB, {len(shelf)} replays")
-    print(f"New rivals in the game. The champion is from round {best['round']:,} and has {best['elo']:.0f} points" + (f", {best['elo'] - king['elo']:.0f} more than the one before." if king else "."))
+    print(f"New rivals in the game. The champion is from round {best['round']:,} and has {best['elo']:.0f} points" + (f", {abs(best['elo'] - king['elo']):.0f} {'more' if best['elo'] >= king['elo'] else 'fewer'} than the one before." if king else "."))
 
 
 def read(path):
