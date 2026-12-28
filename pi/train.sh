@@ -89,6 +89,11 @@ watch_over() {
     if [ -n "$now" ] && [ -z "$(find "$SPARE" -mmin -1440 2> /dev/null)" ]; then
       cp "$RUN/checkpoint.bin" "$SPARE.tmp" && sync "$SPARE.tmp" && mv "$SPARE.tmp" "$SPARE"
     fi
+    # Every six hours the rivals in the game get the chance to be replaced by stronger ones from here.
+    if [ "$(field stage)" = 8 ] && [ -z "$(find "$RUN/rivals.txt" -mmin -360 2> /dev/null)" ]; then
+      ./rivals.sh > "$RUN/rivals.txt" 2>&1 < /dev/null
+      tell "$(tail -n 1 "$RUN/rivals.txt")"
+    fi
   done
 }
 

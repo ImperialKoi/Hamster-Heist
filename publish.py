@@ -1,17 +1,19 @@
 """Turns training runs into what ships with the game: eight rivals, ghosts with medals, a school career to race against, replays.
 
-    python publish.py runs/NAME [runs/OTHER ...] [--threads 8] [--matches 40] [--quick]
+    python publish.py runs/NAME [runs/OTHER ...] [--threads 8] [--matches 40] [--quick] [--force]
 
-Every saved brain plays against every other one on the desk; the scripted bots play along as a fixed yardstick (rookie 700 points).
-Writes web/ai/ and web/replays/. The first run is the main one: its history is shown in the training lab.
+About 30 saved brains play against each other on the desk; the scripted bots play along as a fixed yardstick, and so does the
+champion that is in the game now. Only if the new one is stronger (or with --force) are web/ai/ and web/replays/ replaced.
+The first run is the main one: its history is shown in the training lab. The Raspberry Pi does this once a day (pi/rivals.sh).
 """
 import csv, glob, json, math, os, random, shutil, struct, subprocess, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-AI, REPLAYS = os.path.join(ROOT, "web", "ai"), os.path.join(ROOT, "web", "replays")
-EXE = next((p for p in (os.path.join(ROOT, "build", n) for n in (("arena.exe", "hamster.exe") if os.name == "nt" else ("hamster-pi5", "hamster-x64"))) if os.path.exists(p)), None)
+WEB, NEW = os.path.join(ROOT, "web"), os.path.join(ROOT, "web", ".new")   # everything is written to NEW first
+AI, REPLAYS = os.path.join(NEW, "ai"), os.path.join(NEW, "replays")
+EXE = next((p for n in (("arena.exe", "hamster.exe") if os.name == "nt" else ("hamster-pi5", "hamster-x64")) for p in (os.path.join(ROOT, "build", n), os.path.join(ROOT, n)) if os.path.exists(p)), None)
 HEAD = struct.Struct("<8s5ifqqQ")
-BOTS = {"bot:rookie": 700, "bot:forager": None, "bot:raider": None}
+BOTS = {"bot:rookie": 700, "bot:forager": 1000, "bot:raider": 1240}   # the same yardstick as in trainer/train.c
 
 # weakest first; docs/STYLE.md. ids are the names of the portraits
 CAST = [
@@ -42,6 +44,20 @@ def head(path):
 def thin(a, n):
     """n of them, evenly spread, always with the first and the last"""
     return a if len(a) <= n else [a[round(i * (len(a) - 1) / (n - 1))] for i in range(n)]
+
+
+def candidates(brains, n):
+    """Some beginners, all strengths of the whole game evenly, and the newest ones"""
+    done = [b for b in brains if b["stage"] == 8]
+    pick = thin([b for b in brains if 3 <= b["stage"] < 8 and b["round"]], max(3, n // 6)) + done[-max(4, n // 5):]
+    left = [b for b in done if b not in pick]
+    if left:
+        low, high = min(b["elo"] for b in left), max(b["elo"] for b in left)
+        for i in range(n - len(pick)):
+            if left:
+                b = min(left, key=lambda b: abs(b["elo"] - (low + (high - low) * i / max(1, n - len(pick) - 1))))
+                pick.append(b), left.remove(b)
+    return sorted(pick, key=lambda b: (b["run"], b["round"]))
 
 
 def strengths(score, matches, anchor):
@@ -91,9 +107,15 @@ def main():
     print(f"{len(brains)} brains, rules {rules}", flush=True)
 
     # ---- the ladder
-    pool = [b for b in brains if b["stage"] >= 3 and b["round"] > 0]
-    pool = thin(pool, 14 if quick else 30)
-    table = os.path.join(ROOT, "build", "rate.json")
+    if not any(b["stage"] == 8 for b in brains):
+        sys.exit("This training has not reached the last lesson yet, so there is nobody to play the whole game against. Try again later.")
+    pool = candidates(brains, 14 if quick else 30)
+    king = next((os.path.join(WEB, r["brain"]) for r in (read(os.path.join(WEB, "ai", "ladder.json")) or {"rivals": []})["rivals"][-1:]), None)
+    if king and os.path.exists(king) and head(king)["rules"] == rules and not any(open(b["path"], "rb").read() == open(king, "rb").read() for b in pool):
+        pool.append(dict(head(king), run="in the game now", king=True))
+    shutil.rmtree(NEW, ignore_errors=True)
+    os.makedirs(NEW)
+    table = os.path.join(NEW, "rate.json")
     tool("rate", "--out", table, "--matches", matches, "--threads", threads, *BOTS, *[b["path"] for b in pool])
     t = json.load(open(table))
     elo = strengths(t["score"], matches, {i: v for i, v in enumerate(BOTS.values()) if v})
@@ -101,8 +123,13 @@ def main():
         print(f"  {n:12} {elo[i]:5.0f}")
     for b, e in zip(pool, elo[len(BOTS):]):
         b["elo"] = e
-        print(f"  round {b['round']:9,}  stage {b['stage']}  {e:5.0f}   vs raider {t['score'][3 + pool.index(b)][2]:.0%}")
+        print(f"  round {b['round']:9,}  stage {b['stage']}  {e:5.0f}   vs raider {t['score'][3 + pool.index(b)][2]:.0%}{'   (in the game now)' if b.get('king') else ''}")
+    king = next((b for b in pool if b.get("king")), None)
+    pool = [b for b in pool if b is not king]
     best = max(pool, key=lambda b: b["elo"])
+    if king and best["elo"] < king["elo"] + 10 and "--force" not in a:
+        shutil.rmtree(NEW, ignore_errors=True)
+        sys.exit(f"The rivals in the game stay: the best new one has {best['elo']:.0f} points, their champion {king['elo']:.0f}.")
     low = max(420, min(b["elo"] for b in pool))
     ladder, left = [], sorted(pool, key=lambda b: b["elo"])
     for k in range(8):                                    # evenly spaced from the weakest to the best
@@ -110,8 +137,6 @@ def main():
         rest = [b for b in left if not ladder or b["elo"] > ladder[-1]["elo"] + 12] or left
         b = best if k == 7 else min(rest, key=lambda b: abs(b["elo"] - want))
         ladder.append(b)
-    shutil.rmtree(AI, ignore_errors=True)
-    shutil.rmtree(REPLAYS, ignore_errors=True)
     os.makedirs(os.path.join(AI, "history"))
     os.makedirs(REPLAYS)
     rivals = []
@@ -165,7 +190,7 @@ def main():
                     if q.get("finished", 0) >= 0.25:
                         options.append((abs(math.log(q["median"] / want)), h))
                 heat = min(options)[1] if options else 1.0
-            r = solo(b, seed, "--tries", 40, "--heat", heat, "--why", name + " ghost", "--out", os.path.join(ROOT, "web", file))
+            r = solo(b, seed, "--tries", 40, "--heat", heat, "--why", name + " ghost", "--out", os.path.join(NEW, file))
             if not r.get("seconds"):
                 continue
             ghosts.append(dict(medal=medal, round=b["round"], seconds=r["seconds"], file=file))
@@ -183,7 +208,7 @@ def main():
         if any(x["src"] == src for x in shelf) or not os.path.exists(src):
             return
         name = f"replays/{len(shelf) + 1:02d}-{'-'.join(''.join(c if c.isalnum() else ' ' for c in title.lower()).split())}.json"
-        shutil.copy(src, os.path.join(ROOT, "web", name))
+        shutil.copy(src, os.path.join(NEW, name))
         shelf.append(dict(src=src, file=name, title=title, **{k: q[k] for k in ("stage", "round", "why", "seconds", "points", "winner", "lead_changes", "comeback")}))
     for run in runs:
         lines = [json.loads(l) for l in open(os.path.join(ROOT, run, "replays", "index.jsonl"), encoding="utf8") if l.strip()]
@@ -204,8 +229,22 @@ def main():
     write(os.path.join(REPLAYS, "index.json"), shelf)
     for f in ("status.json", "log.csv"):
         shutil.copy(os.path.join(ROOT, runs[0], f), os.path.join(AI, "history", f))
-    size = sum(os.path.getsize(p) for d in (AI, REPLAYS) for p in glob.glob(d + "/**/*", recursive=True) if os.path.isfile(p))
+    for d in ("ai", "replays"):                           # now swap: whoever plays at this moment notices nothing
+        old = os.path.join(WEB, d)
+        if os.path.exists(old):
+            os.replace(old, os.path.join(NEW, d + "-old"))
+        os.replace(os.path.join(NEW, d), old)
+    shutil.rmtree(NEW, ignore_errors=True)
+    size = sum(os.path.getsize(p) for d in (os.path.join(WEB, "ai"), os.path.join(WEB, "replays")) for p in glob.glob(d + "/**/*", recursive=True) if os.path.isfile(p))
     print(f"web/ai and web/replays: {size / 1e6:.1f} MB, {len(shelf)} replays")
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
 
 
 def write(path, data):

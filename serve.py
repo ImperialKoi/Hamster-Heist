@@ -1,6 +1,6 @@
-"""Serves the game to browsers.   python serve.py [--port 8000] [--lan]
+"""Serves the game to browsers.   python serve.py [--port 8000] [--lan] [--open]
 
-Without --lan only this computer can connect. With --lan everyone on the local network can play and watch the training.
+--open also opens it in your browser. Without --lan only this computer can connect. With --lan everyone on the local network can play and watch the training.
 Works on any Python 3.8+, also on the Raspberry Pi. Training runs in runs/ can be read (never changed) by the page:
 
     /runs/                        [{"name", "changed", "status"}, ...] newest first
@@ -8,7 +8,7 @@ Works on any Python 3.8+, also on the Raspberry Pi. Training runs in runs/ can b
     /runs/NAME/status.json | log.csv | replays/index.jsonl | replays/FOLDER/FILE.json | brains/FILE.brain
     ?from=BYTES                   only what was added to log.csv or index.jsonl after that position
 """
-import argparse, functools, glob, http.server, json, os, re, struct, urllib.parse
+import argparse, functools, glob, http.server, json, os, re, struct, urllib.parse, webbrowser
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 FILE = re.compile(r"[\w-]+/(status\.json|log\.csv|replays/index\.jsonl|replays/[\w-]+/[\w-]+\.json|brains/[\w-]+\.brain)")
@@ -81,8 +81,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class Server(http.server.ThreadingHTTPServer):
+    allow_reuse_address = os.name != "nt"                        # Windows would let two servers share one port, and mix them up
+
+
 def server(port=8000, lan=False, web=os.path.join(ROOT, "web")):
-    s = http.server.ThreadingHTTPServer(("0.0.0.0" if lan else "127.0.0.1", port), functools.partial(Handler, directory=web))
+    s = Server(("0.0.0.0" if lan else "127.0.0.1", port), functools.partial(Handler, directory=web))
     s.daemon_threads = True
     return s
 
@@ -91,8 +95,19 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--lan", action="store_true", help="let other devices on your network connect")
+    ap.add_argument("--open", action="store_true", help="open the game in the browser")
     a = ap.parse_args()
-    with server(a.port, a.lan) as s:
+    for port in range(a.port, a.port + 10):
+        try:
+            s = server(port, a.lan)
+            break
+        except OSError:                                          # somebody else is using this one
+            if port == a.port + 9:
+                raise
+    a.port = port
+    with s:
+        if a.open:
+            webbrowser.open(f"http://localhost:{port}/")
         print(f"Hamster Heist: http://localhost:{a.port}" + ("   (other devices: http://<address of this computer>:%d)" % a.port if a.lan else "") + "\nCtrl+C stops it.", flush=True)
         try:
             s.serve_forever()

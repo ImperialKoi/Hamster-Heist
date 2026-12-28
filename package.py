@@ -51,6 +51,7 @@ def notebook():
 
 def collect(name, files):
     """Copies {path in the package: source file, or the text itself} to dist/NAME and packs that folder."""
+    os.makedirs(DIST, exist_ok=True)
     folder = os.path.join(DIST, name)
     shutil.rmtree(folder, ignore_errors=True)
     # Built files get the time of the newest source file: the browser and the archive should only see a change where there is one.
@@ -93,7 +94,7 @@ def main():
         if "web/" + page not in web:
             print(f"WARNING: web/{page} is missing, the package goes out without it")
     scripts = {os.path.basename(p): p for p in glob.glob(here("pi", "*"))}
-    collect("hamster-heist-pi", {**web, **scripts, "serve.py": here("serve.py"), "hamster-pi5": here("build", "hamster-pi5"), "rules.txt": rules})
+    collect("hamster-heist-pi", {**web, **scripts, "serve.py": here("serve.py"), "publish.py": here("publish.py"), "hamster-pi5": here("build", "hamster-pi5"), "rules.txt": rules})
     collect("hamster-heist-kaggle", {"hamster-heist-training.ipynb": notebook(), "README.txt": here("kaggle", "README.txt"), "hamster-x64": here("build", "hamster-x64"), "rules.txt": rules})
     print("rules", rules.strip())
 

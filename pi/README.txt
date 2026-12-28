@@ -58,6 +58,16 @@ against itself, against older versions of itself, against scripted hamsters.
 opponent you win about 64 of 100 games.
 
 
+THE RIVALS IN THE GAME
+
+The game comes with eight rivals from a short test run on a PC. Every six hours
+the Pi lets its own brains play against them. As soon as one of them is
+stronger than the champion, new rivals move in: eight ages of the AI from this
+Pi, with new ghosts for the lessons and new highlights.
+
+  ./rivals.sh           Do that now.
+
+
 REPLAYS
 
 Every 1000th match and every record is saved in runs/main/replays. In the game
@@ -111,9 +121,11 @@ IF SOMETHING IS WRONG
 
 WHAT IS IN THIS FOLDER
 
-  train.sh stop.sh status.sh autostart.sh export.sh import.sh   the commands
+  train.sh stop.sh status.sh rivals.sh autostart.sh export.sh import.sh
+                            the commands
   hamster-pi5               the trainer, one program without any extras
   rules.txt                 to check that this machine plays the same game
+  publish.py                picks the rivals for the game, used by rivals.sh
   serve.py, web/            the game and the small server that shows it.
                             Without training:   python3 serve.py --lan
   runs/                     everything the training produces
