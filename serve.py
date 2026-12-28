@@ -83,6 +83,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 class Server(http.server.ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"                        # Windows would let two servers share one port, and mix them up
+    request_queue_size = 128                                     # a browser asks for many files at once; a busy computer needs a moment for each
 
 
 def server(port=8000, lan=False, web=os.path.join(ROOT, "web")):

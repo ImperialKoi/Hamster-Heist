@@ -91,3 +91,8 @@ Decisions:
 
 ## Session 3 (2026-12-28)
 - Both helper workflows had been cut off by the usage limit, nearly done. Not restarted (they would start cold and cost a lot): the lead finishes their parts.
+- Everything is connected and playable. New since the plan: a **wardrobe** (beat a rival for the first time and win its hat or fur), exact recordings of your own
+  matches, name tags in the race, arrows at the edge for the chase camera, `Play.bat`, `rivals.sh` on the Pi (its own AI moves into the game by itself).
+- Found by testing: the web server refused connections on a busy machine (queue of 5, now 128); one impossible number could silence all sound for good (guarded);
+  clumsiness ("heat") hardly weakens the AI because 12 decisions a second average out, so weak rivals must be younger brains.
+- `python3` in Git Bash is the Store stub, and `flock` is missing: `tests/test_package.py` brings its own stand-ins for both.

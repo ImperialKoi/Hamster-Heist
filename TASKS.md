@@ -8,26 +8,24 @@ Status: `[ ]` todo, `[~]` in progress, `[x]` done and verified. Order = priority
 - [x] Same game bit for bit on Windows, in the browser (`tests/test_wasm.py`) and on the Pi binary in an ARM emulator (`tests/test_arm.py`)
 
 ## Phase 3: AI (`trainer/`)
-- [x] Trainer: PPO self-play, lesson plan, league, records, replays, resuming
-- [x] Test runs t1 (Elo 1257 after 0.7 h) and t3 (Elo 1379 after 1.5 h, fills the whole pantry alone in 74 % of tries): the new lesson plan is much better
-- [x] `hamster rate` / `hamster solo` (`trainer/arena.c`), `publish.py runs/NAME`: rivals, ghosts, school career, replays -> `web/ai/`, `web/replays/`
-- [ ] Trainer: save a brain whenever it got clearly stronger (the ladder has a hole between "knows only seeds" and "plays the whole game"); `BRAIN@HEAT` in `rate`
-- [ ] First strong AI for the shipped game: publish the best run
+- [x] Trainer: PPO self-play, lesson plan, league, records, replays, resuming; saves a brain at every clear step in strength; learning rate falls in long runs
+- [x] Test runs t1 (Elo 1257 after 0.7 h) and t3 (Elo 1379 after 1.5 h, fills the whole pantry alone in 74 % of tries)
+- [x] `hamster rate` / `solo` (`trainer/arena.c`), `publish.py runs/NAME`: rivals, ghosts, school career, replays -> `web/ai/`, `web/replays/`
+- [~] Running since 2026-12-28 10:10, 45 min each: `runs/t4` (fresh, new trainer: many snapshots for the ladder) and `runs/xa xb xc` (t3 continued with
+      lr 1e-3 / 4e-4 / 4e-4 + less entropy bonus). Compare them with `build/arena.exe rate`, set the best settings as default, delete xa xb xc
+- [ ] Publish the shipped AI: `PY publish.py runs/t3 runs/t4 --force` (the present one in `web/ai` is only a placeholder from a quick trial)
 
 ## Phase 4: Art (`art/`, guide: `art/README.md`)
-- [x] Hamster; prop pipeline; light baking per map (`PY art/bake_maps.py [map] [--fast]`); all props modelled
-- [ ] Check every preview in `art/build/preview/`, fix weak ones, bake all 8 maps in full quality (only quick bakes so far; re-bake after any change to a prop!)
-- [ ] Icons (`web/assets/icons`) and portraits (`web/assets/portraits`)
+- [x] Hamster, all 40 props, sky, floor; full-quality light for all 8 maps (45 min for all; re-bake a map after any change to its props)
+- [x] Portraits of rivals and of you in every outfit (`PY tests/portraits.py`)
+- [ ] `docs/title.jpg` for the README
 
 ## Phase 5: Browser game (`web/`, contracts: `docs/CLIENT.md`)
-- [x] `engine.js`: engine bridge, brains, matches, replays (`tests/test_client.py`)
-- [x] `stage3d.js`, `actors.js`, `fx.js`, `input.js`; `main.js` written and tested with stand-ins (`web/dev/play.html`)
-- The helper agents were stopped by the usage limit (2026-12-27 21:12); the lead finishes their parts:
-  - [ ] `hud.js` + `ui.css` written, check; `screens.js` still missing
-  - [ ] `sound.js` written, was being reworked (`tmp/sound/clips_new.js`), check
-  - [ ] Training lab (`lab.html`, `js/lab.js`, `css/lab.css`, `tests/test_lab.py`) nearly done: narrow layouts, check
-  - [ ] `package.py`, `pi/`, `kaggle/`, `docs/REPLAYS.md` written, check; `README.md` and `tests/test_package.py` missing
-- [ ] Put together: duel ladder, stages with ghosts, watch it learn, replay theatre, "watch the match I just played"
+- [x] Everything connected: duel ladder, lessons with ghosts, watch it learn, replay theatre, watch the match just played, wardrobe, settings, help, lab
+- [x] `tests/test_game.py` (48 checks, plays like a person), `test_sound.py`, `test_lab.py`, `shots_ui.py`
+- [ ] Update `docs/CLIENT.md` (wardrobe, exact replays, icons are drawn)
 
 ## Phase 6: Ship
-- [ ] All tests, performance, long test, final review of the finished game, README check
+- [x] `package.py`, `pi/`, `kaggle/`, README, `Play.bat`; `tests/test_package.py` runs the Pi scripts with a pretend trainer
+- [ ] All engine tests again, performance at 2560x1600, final review, long test
+- [ ] Ideas if there is time: something for the small boards to stand on (they float over the dark floor)
