@@ -20,13 +20,16 @@ from mathutils import Matrix
 OUT = os.path.join(ROOT, "web", "assets", "maps")
 PROPS = os.path.join(ROOT, "web", "assets", "props")
 GROUND = {"desk_top", "cutting_board", "tray", "shelf_board", "game_board", "sill", "tin_lid"}
-WEIGHT = {"back_wall": 0.30, "desk_top": 0.85}       # texels per unit, relative
+WEIGHT = {"back_wall": 0.30, "desk_top": 0.85, "stool": 0.35, "post": 0.35}       # texels per unit, relative
 
 # The lamp stands behind the left corner of the play area, high up. Powers in watts; the game uses the same numbers.
 LAMP = dict(pos=(-9.0, 10.0, 19.0), target=(1.0, -2.0, 0.0), color="#ffcf8f", power=26000.0, angle=100.0, blend=0.55, size=1.3)
 WINDOW = dict(x=(-9.0, 9.0), z=(2.6, 13.0), y=11.0)
 BEAM = (-0.42, -1.0, -0.56)
 LAMPS = {"sill": dict(LAMP, pos=(-8.5, 2.2, 18.0), target=(0.5, -1.0, 0.0), power=25000.0)}  # this map ends at the wall, the lamp has to stay inside
+# What the small boards stand on: decoration only, the game does not know about it. (0, 0) = below the middle
+BELOW = {"board": [("stool", 0, 0, -0.80)], "tray": [("stool", 0, 0, -0.81)], "nutball": [("stool", 0, 0, -0.81)], "tin": [("stool", 0, 0, -0.81)],
+         "coasters": [("post", x, y, -0.36) for x, y in ((0, 0), (8, 0), (-8, 0), (4.6, 5.8), (-4.6, 5.8), (4.6, -5.8), (-4.6, -5.8))]}
 LIFT = {"ruler_plank": 0.07}                          # lies on top of felt and boards instead of exactly level with them
 
 
@@ -160,6 +163,7 @@ def main(name, fast, spp, render_it):
     t0 = time.time()
     models, m = build_maps.load(name)
     LAMP = LAMPS.get(name, globals()["LAMP"])
+    m["props"] += [dict(model=k, at=[x, y, z]) for k, x, y, z in BELOW.get(name, [])]
     sc = clear()
     R = 1024 if fast else 4096 if name == "desk" else 2048
     spp = spp or (16 if fast else 64)

@@ -13,10 +13,15 @@ Runs on a laptop with integrated graphics at 60+ fps; the page must look right f
 | `js/input.js` | keyboard, mouse, gamepad |
 | `js/hud.js`, `js/screens.js`, `css/ui.css` | everything made of paper: scoreboard, call-outs, menus |
 | `js/sound.js` | all sound and music, synthesised |
-| `js/store.js` | settings and progress in localStorage |
+| `js/store.js` | settings, progress, your outfit, the prizes; in localStorage |
+| `assets/paper/drawings.js` | everything the interface draws itself: icons, medals, crayon scenes |
 | `lab.html`, `js/lab.js`, `css/lab.css` | the training lab (its own page) |
 | `css/base.css` | shared: fonts, colour variables, `.paper`, `.tape`, `.btn`, `kbd` |
-| `dev/*.html` | test pages, one per module, driven by `tests/browser.py` (headless Chrome) |
+| `dev/*.html` | test pages, one per module, driven by `tests/browser.py` (headless Chrome). Not shipped |
+
+**Smoothness.** What appears for the first time in the middle of a match makes the browser or the graphics driver pause for up to a second. So `Stage3D.warmUp()`
+draws all 3D things once, and `rehearse()` in main.js shows every kind of paper once behind the cover. Anything new that can appear during a match belongs there, too.
+`tests/perf.py` measures it.
 
 ## Modes and flow
 - **Title** (the desk at night behind it, camera drifting) -> one big *Play* button that starts a **duel** against the suggested rival.
@@ -27,6 +32,8 @@ Runs on a laptop with integrated graphics at 60+ fps; the page must look right f
   same seeds fall in the same places). 7-8 are duels, medals for beating rivals 3, 5 and 8.
 - **Watch it learn** (race): the AI after 1, 1000, 5000 ... rounds plays the same stage at once as ghosts. Press a key to join in.
 - **Replays**: shipped ones, those of local training runs (`/runs/`), or a JSON file dropped on the window. Seek, speed, camera.
+- **Wardrobe**: the first win against a rival earns its hat or fur (`PRIZES` in `js/store.js`).
+- **Watch it**: the match just played, as an exact replay (`Match.record()` keeps the buttons of every tick in `exact`).
 - **Training lab**: `lab.html`.
 
 ## Data files
@@ -41,8 +48,10 @@ Runs on a laptop with integrated graphics at 60+ fps; the page must look right f
 `ai/history/status.json`, `ai/history/log.csv`: copy of the training run behind the shipped AI (same format as in `/runs/NAME/`), used when `/runs/` is not there.
 Rule for all of them: a missing file hides the feature, it never breaks the page.
 
-Pictures: `assets/icons/{seed,berry,walnut,paw,ball_ginger,ball_bluebell,medal_bronze,medal_silver,medal_gold}.webp` (256 px, transparent) and
-`assets/portraits/<rival id>.webp` plus `assets/portraits/you.webp` (512 px, transparent): renders of the real 3D models.
+`publish.py` writes all of them from a training run.
+
+Pictures: icons are drawn (`pic(name)` in `assets/paper/drawings.js`). `assets/portraits/<rival id>.webp` and `assets/portraits/you-<coat>-<wear|none>.webp` are renders
+of the real 3D models, made by `tests/portraits.py`.
 
 The cast, weakest first: crumb, pip, biscuit, button, captain, woolly, duchess, foil.
 
@@ -73,11 +82,12 @@ key(code)                                        // main.js forwards keys while 
 | `stages` | `{ stages, medals, ghosts }` (STAGES, store.medals, medals.json or null) | `stage {index}`, `back` |
 | `race` | `{ stages, brains }` | `race {index}`, `back` |
 | `theatre` | `{ shipped, runs: [{ name, replays }] }` | `replay {url}` or `{json}`, `back` |
+| `wardrobe` | `{ rivals }` changes `store.look` | `dress`, `duel {rung}`, `back` |
 | `settings` | `{}` changes `store.settings` directly, calls `save()` | `settings`, `back` |
 | `help` | `{}` how to play: one page, five little drawings, the keys | `back` |
 | `pause` | `{ mode }` | `resume`, `restart`, `screen {name: 'settings'}`, `leave` |
 | `versus` | `{ rival, stage }` | `ready` (Enter, click, or by itself after 2.2 s) |
-| `result` | `{ mode, won: true/false/null, players: [{ name, points, stored, totals }], seconds, best, medal, stage, rival, next, line }` totals = `Game.totals(i)` | `again`, `next`, `leave`, `watch` |
+| `result` | `{ mode, won: true/false/null, players: [{ name, points, stored, totals }], seconds, best, medal, newMedal, ghosts, stage, rival, next, up, prize, line }` totals = `Game.totals(i)` | `again`, `next`, `leave`, `watch` |
 
 ## sound.js
 ```js

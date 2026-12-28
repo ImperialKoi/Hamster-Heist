@@ -34,10 +34,12 @@ const MAPS_CHUNK = THREE.ShaderChunk.lights_fragment_maps;
 const NO_IBL_DIFFUSE = MAPS_CHUNK.replace('irradiance += getIBLIrradiance( geometryNormal );', '');
 if (NO_IBL_DIFFUSE === MAPS_CHUNK) throw new Error('three.js changed: lights_fragment_maps');
 
+const FADES = { back_wall: 'gl_FragColor.rgb = mix( gl_FragColor.rgb, uNight, max( smoothstep( 19.0, 29.0, abs( vWall.x ) ), smoothstep( -1.5, -13.0, vWall.y ) ) );',
+  stool: 'gl_FragColor.a = smoothstep( -13.0, -3.0, vWall.y );', post: 'gl_FragColor.a = smoothstep( -12.0, -2.5, vWall.y );' };
 const LEVEL = new Set(['tray', 'tin_lid', 'cutting_board', 'game_board', 'shelf_board', 'sill', 'desk_top']);
 const NIGHT = '#0f1226';                                          // the darkness around everything
 
-// fade: the wall dissolves into the dark towards its ends, so that nobody sees where it stops
+// fade: the wall and what stands below the small boards dissolve towards their ends, so that nobody sees where they stop
 function bakedMaterial(src, fade, matt) {
   const m = src.clone();
   m.side = THREE.FrontSide;
@@ -62,16 +64,17 @@ function bakedMaterial(src, fade, matt) {
     m.onBeforeCompile = (s) => { inner(s); s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = max( roughnessFactor, 0.62 );'); };
   }
   if (fade) {
+    m.transparent = fade.includes('.a =');
     const inner = m.onBeforeCompile;
     m.onBeforeCompile = (s) => {
       inner(s);
       s.uniforms.uNight = { value: new THREE.Color(NIGHT).convertLinearToSRGB() };
       s.vertexShader = s.vertexShader.replace('#include <common>', 'varying vec2 vWall;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\n vWall = position.xy;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', 'varying vec2 vWall; uniform vec3 uNight;\n#include <common>')
-        .replace('#include <dithering_fragment>', 'gl_FragColor.rgb = mix( gl_FragColor.rgb, uNight, max( smoothstep( 19.0, 29.0, abs( vWall.x ) ), smoothstep( -1.5, -13.0, vWall.y ) ) );\n#include <dithering_fragment>');
+        .replace('#include <dithering_fragment>', fade + '\n#include <dithering_fragment>');
     };
   }
-  m.customProgramCacheKey = () => 'baked' + (fade ? '-fade' : '') + (matt ? '-matt' : '');
+  m.customProgramCacheKey = () => 'baked' + (fade || '') + (matt ? '-matt' : '');
   return m;
 }
 
@@ -194,7 +197,7 @@ export class Stage3D {
       const model = models[n];
       if (!model) return;
       const g = model.geometry.clone(), light4 = new Float32Array(list.length * 4);
-      const mesh = new THREE.InstancedMesh(g, (model.baked ??= bakedMaterial(model.material, kind === 'back_wall', LEVEL.has(kind))), list.length);
+      const mesh = new THREE.InstancedMesh(g, (model.baked ??= bakedMaterial(model.material, FADES[kind], LEVEL.has(kind))), list.length);
       for (const t of [mesh.material.map, mesh.material.normalMap, mesh.material.roughnessMap]) if (t) t.anisotropy = 8;
       list.forEach((p, i) => {
         const q = p.rot;                                           // column-major 3x3
