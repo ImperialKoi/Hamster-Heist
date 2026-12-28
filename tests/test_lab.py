@@ -107,3 +107,51 @@ if __name__ == "__main__" and sys.argv[1:] == ["make"]:
 if __name__ == "__main__" and sys.argv[1:] == ["serve"]:
     serve.Handler.runs = RUNS
     print("http://localhost:8011/lab.html"); serve.server(8011).serve_forever()
+
+
+# ------------------------------------------------------------------------------------------------------------------ the checks
+def main():
+    make_all()
+    real = os.path.join(ROOT, "runs", "t3")
+    if os.path.isdir(real): shutil.copytree(real, os.path.join(RUNS, "t3"), ignore=shutil.ignore_patterns("*.brain", "checkpoint*", "round-*.json"))
+    serve.Handler.runs = RUNS
+    s = serve.server(0)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    bad = []
+
+    def check(what, ok, more=""):
+        print(("ok    " if ok else "FAIL  ") + what, "" if ok else more)
+        if not ok: bad.append(what)
+    with Browser(1600, 1000) as b:
+        url = f"http://127.0.0.1:{s.server_port}/lab.html"
+        for run, width in (("week", 1600), ("lesson-4", 1600), ("fresh", 1600), ("t3", 1600), ("week", 820), ("week", 400)):
+            if not os.path.isdir(os.path.join(RUNS, run)): continue
+            b.size(width, 1000)
+            b.goto(f"{url}?run={run}")
+            b.wait("document.fonts.status === 'loaded' && document.querySelectorAll('h1, h2').length > 2", 20)
+            time.sleep(.7)
+            tall = b.eval("document.documentElement.scrollHeight")
+            b.size(width, min(tall, 6000))
+            time.sleep(.4)
+            b.shot(os.path.join(OUT, f"lab-{run}-{width}.png"))
+            text = b.eval("document.body.innerText")
+            check(f"{run} at {width}: nothing sticks out sideways", b.eval("scrollTo(80, 0), scrollX === 0"), b.eval("[...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 2).slice(0, 6).map(e => e.tagName + '.' + (e.className.baseVal ?? e.className))"))
+            check(f"{run} at {width}: no broken numbers", not re.search(r"NaN|undefined|Infinity|\[object", text), re.findall(r".{0,30}(?:NaN|undefined|Infinity|\[object).{0,30}", text)[:3])
+            if run == "week": check("week: names its lesson and its strength", "The desk" in text and re.search(r"1,[4-7]\d\d", text), text[:300])
+        # a training that is going on: the page follows by itself
+        b.size(1600, 1000)
+        b.goto(f"{url}?run=week")
+        b.wait("document.querySelectorAll('h2').length > 2", 20)
+        time.sleep(1)
+        status = json.load(open(os.path.join(RUNS, "week", "status.json")))
+        write_status(os.path.join(RUNS, "week"), {**status, "round": 3_123_456, "time": int(time.time())})
+        time.sleep(6.5)
+        check("the page follows a running training", "3,123,456" in b.eval("document.body.innerText"))
+        log = [l for l in b.log if "favicon" not in l]
+        check("no script errors", not [l for l in log if "404" not in l], log[:4])
+    print("pictures in tmp/lab/")
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__" and len(sys.argv) == 1:
+    main()

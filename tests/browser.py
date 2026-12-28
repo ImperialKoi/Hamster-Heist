@@ -120,6 +120,10 @@ class Browser:
                 return m["result"]
             self._event(m)
 
+    def size(self, w, h):
+        self.w, self.h = w, h
+        self.cmd("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=self.scale, mobile=False)
+
     def goto(self, url):
         self.cmd("Page.navigate", url=url)
 

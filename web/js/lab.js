@@ -229,10 +229,11 @@ class Graph {
     if (s.y.name) out += `<text x="1" y="${f(t - 0.55 * rem)}">${s.y.name}</text>`;
 
     const taken = [];                                           // rectangles that already have writing in them
-    for (const [x, name] of s.walls ?? []) {
+    const names = (s.walls ?? []).map(([x, name]) => { const long = wide(name ?? '', small, 'Baloo'); return [Math.min(Math.max(X(x) + 0.3 * rem, wide(s.y.name ?? '', small, 'Baloo') + 1.2 * rem), r - long), long]; });
+    for (const [i, [x, name]] of (s.walls ?? []).entries()) {
       out += `<path class="wall" d="M${f(X(x))} ${f(t - (name ? 0.4 * rem : 0))}V${f(b)}"/>`;
-      if (!name) continue;
-      const long = wide(name, small, 'Baloo'), at = Math.min(Math.max(X(x) + 0.3 * rem, wide(s.y.name ?? '', small, 'Baloo') + 1.2 * rem), r - long);
+      const [at, long] = names[i];
+      if (!name || at + long + 0.6 * rem > (names[i + 1]?.[0] ?? w * 2)) continue;                                   // no room before the next one
       out += `<text class="num" x="${f(at)}" y="${f(t - 0.55 * rem)}">${name}</text>`;
     }
     const high = new Float32Array(w + 2).fill(1e9), low = new Float32Array(w + 2).fill(-1e9);   // what the lines cover in every column of pixels
@@ -504,7 +505,7 @@ function drawSkills() {
     if (k < s.stage) rows.push([`${k + 1} ${st.title}`, num(t.from), num(t.to - t.from), span(t.hours), pct(s.stages[k].mastery), need <= 1 ? pct(need) : 'no end']);
     const quiet = (blank) => curve[k].draw({ x: along('hours', 0, 1), y: SHARE, lines: [], blank });
     if (k > s.stage - 1) return quiet('to come');
-    if (t.done && t.to <= t.from) return quiet('skipped');
+    if (t.done && t.to <= t.from) return quiet(s.stages[k].rounds ? 'too quick to write down' : 'skipped');
     if (t.b - t.a < 2) return quiet(cur ? 'just started' : `too quick to write down:\n${some(t.to - t.from, 'round')}`);
     const pts = thin(log, 'mastery', 'hours', t.a, t.b, widthFor(log, 'hours', t.a, t.b, 70), undefined).map((p) => ({ ...p, x: p.x - t.begin }));
     const got = pts.find((p, i) => p.y >= 0.5 && i > 0), until = t.done ? Math.max(t.hours, pts[pts.length - 1].x) : pts[pts.length - 1].x;
@@ -544,7 +545,7 @@ function drawMoments() {
   drawMoments.last = { key: `${run.name}${view.kind}${view.of}`, n: hits.length };
   view.skip = clamp(view.skip, 0, Math.max(0, hits.length - 1));
   put($('#list'), hits.slice(view.skip, view.skip + PAGE).map((r) => `<li><svg viewBox="0 0 24 24"><use href="#${r.kind}"/></svg><a href="${r.url}">${KINDS[r.kind]}<span> ${special(r)}</span></a><span class="where">${block(r.stage - 1)}${STAGES[r.stage - 1].title}</span>
-    <span class="what">${result(r)}, ${against(r)}</span><span class="time">${clock(r.seconds)}</span><span class="when">round ${num(r.round)}${r.time ? `<br>${when(r.time)}` : ''}</span></li>`).join('') || `<li class="none hand">${all.length ? 'None of these yet.' : 'The first match is kept at round 1,000.'}</li>`);
+    <span class="what">${result(r)}, ${against(r)}</span><span class="time">${clock(r.seconds)}</span><span class="when">round ${num(r.round)}${r.time ? `<br><i>, </i>${when(r.time)}` : ''}</span></li>`).join('') || `<li class="none hand">${all.length ? 'None of these yet.' : 'The first match is kept at round 1,000.'}</li>`);
   put($('#pages'), hits.length > PAGE ? `<button data-skip="${view.skip - PAGE}"${view.skip ? '' : ' disabled'}>Newer</button><span>${num(view.skip + 1)} to ${num(Math.min(hits.length, view.skip + PAGE))} of ${num(hits.length)}</span><button data-skip="${view.skip + PAGE}"${view.skip + PAGE < hits.length ? '' : ' disabled'}>Older</button>` : '');
 }
 
