@@ -107,7 +107,7 @@ class Part:
         for _ in range(4): self.press("KeyC")
         self.press("Space"); self.check("Space pauses a replay", b.eval("game.run.paused"))
         self.press("Escape"); self.until("game.screens.open === 'theatre'", 20)
-        b.eval("game.data.rivals.push({ rung: 9, id: 'nobody', name: 'Nobody', brain: 'ai/nobody.brain', coat: 'soot', line: '' }), game.act('duel', { rung: 9 })"); self.until("document.getElementById('cover').innerText.includes('did not work')", 15)
+        b.eval("game.data.rivals.push({ rung: 9, id: 'nobody', name: 'Nobody', brain: 'ai/nobody.brain', coat: 'soot', line: '' }), void game.act('duel', { rung: 9 })"); self.until("document.getElementById('cover').innerText.includes('did not work')", 15)
         self.until("game.screens.open === 'title'", 20)
         self.check("a missing brain is reported, and the game goes on", b.eval("game.run.mode") == "title")
 
