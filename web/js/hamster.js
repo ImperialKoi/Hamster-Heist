@@ -98,6 +98,7 @@ function furMaterial(coat, shells) {
 let template;
 export async function loadHamster(url = 'assets/hamster.glb') {
   template = (await new GLTFLoader().loadAsync(url)).scene;
+  template.traverse((o) => { if (o.isMesh) o.geometry.userData = { shared: true }; });
   return template;
 }
 

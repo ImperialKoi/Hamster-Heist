@@ -19,9 +19,24 @@ export function loadProp(name) {                                  // -> { geomet
       g.scene.updateMatrixWorld(true);
       g.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
       if (!mesh.matrixWorld.equals(new THREE.Matrix4())) mesh.geometry.applyMatrix4(mesh.matrixWorld);
+      mesh.geometry.userData = { shared: true };                   // see release()
       return { geometry: mesh.geometry, material: mesh.material, scene: g.scene };
     }).catch(() => (console.warn('missing model: ' + name), null)));
   return props.get(name);
+}
+
+// Takes things off the stage and frees the graphics memory that only they used. Models that others use as well stay loaded.
+export function release(parent, ...things) {
+  for (const t of things.flat()) {
+    if (!t) continue;
+    parent.remove(t);
+    t.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.isInstancedMesh) o.dispose();
+      for (const m of [o.material].flat()) { if (m.map?.userData.mine) m.map.dispose(); m.dispose(); }
+      if (!o.geometry.userData.shared) o.geometry.dispose();
+    });
+  }
 }
 
 // Shared by all materials of the current map

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { BALL_R, BERRY, CAT, CHEEKS, DASH, NUT, NUT_R, SEED, heightAt } from './engine.js';
 import { COATS, Hamster, loadHamster } from './hamster.js';
-import { ease, loadProp, movingMaterial, put } from './stage3d.js';
+import { ease, loadProp, movingMaterial, put, release } from './stage3d.js';
 
 export const TEAM = ['#e08a3c', '#5b7fc7'];
 const UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
@@ -60,6 +60,8 @@ void main() {
   c += vec3( 1.0, 0.94, 0.82 ) * glint + vec3( 1.0 ) * uFlash * ( 0.25 + rim );
   gl_FragColor = vec4( c, clamp( a + glint + uFlash * 0.4 + pane * 0.08, 0.0, 1.0 ) ) * uFade; }`;
 const sphere = new THREE.SphereGeometry(BALL_R, 48, 32), flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), upright = new THREE.PlaneGeometry(1, 1);
+const shade = new THREE.SphereGeometry(0.47, 24, 16);
+for (const g of [sphere, flat, upright, shade]) g.userData = { shared: true };
 const overlay = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };   // premultiplied
 
 // The disc under a ball: a soft shadow straight below (where will I land?) and the dash ring that fills up again.
@@ -125,9 +127,9 @@ export class HamsterActor {
         hat.receiveShadow = true;
         h.group.add(hat);
       });
-      const shade = new THREE.Mesh(new THREE.SphereGeometry(0.47, 24, 16), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
-      shade.castShadow = true;
-      this.group.add(shade);
+      const dark = new THREE.Mesh(shade, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+      dark.castShadow = true;
+      this.group.add(dark);
       // seen through whatever stands in front
       const xray = new THREE.Mesh(sphere, new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.42, depthWrite: false, depthFunc: THREE.GreaterDepth, toneMapped: false }));
       xray.renderOrder = 3;
@@ -251,8 +253,7 @@ export class HamsterActor {
   }
 
   dispose() {
-    this.stage.actors.remove(this.group, this.under);
-    for (const g of [this.group, this.under]) g.traverse((o) => o.isMesh && o.material.dispose());
+    release(this.stage.actors, this.group, this.under);
   }
 }
 
@@ -262,6 +263,7 @@ class Swarm {
   constructor(stage, model, count, outline) {
     this.stage = stage;
     const g = model.geometry.clone(), m = model.material.clone();
+    g.userData = {};
     this.lamps = new THREE.InstancedBufferAttribute(new Float32Array(count).fill(1), 1);
     g.setAttribute('aLamp', this.lamps);
     m.onBeforeCompile = (s) => {
@@ -299,11 +301,7 @@ class Swarm {
     this.mesh.instanceMatrix.needsUpdate = this.lamps.needsUpdate = true;
   }
   dispose() {
-    this.stage.actors.remove(this.mesh, this.edge);
-    this.mesh.dispose();
-    this.mesh.geometry.dispose();
-    this.mesh.material.dispose();
-    this.edge?.material.dispose();
+    release(this.stage.actors, this.mesh, this.edge);
   }
 }
 
@@ -396,8 +394,7 @@ export class Food {
 
   dispose() {
     this.swarm.forEach((s) => s.dispose());
-    this.stage.actors.remove(this.marks);
-    this.marks.dispose();
+    release(this.stage.actors, this.marks);
   }
 }
 
@@ -438,9 +435,7 @@ export class Walnut {
     this.disc.visible = h > -100;
     put(this.disc.position, t.x, t.y, h + 0.02);
   }
-  dispose() {
-    this.stage.actors.remove(this.group, this.disc);
-  }
+  dispose() { release(this.stage.actors, this.group, this.disc); }
 }
 
 // -------------------------------------------------------------------------------------------------------------- pantries
@@ -472,6 +467,7 @@ export class Pantry {
     g.fillStyle = '#b8406a'; g.font = "800 74px Baloo, sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText('OPEN', 128, 70);
     const t = new THREE.CanvasTexture(c);
+    t.userData = { mine: true };                                   // goes with the match, see release()
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
     this.paper = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.85, 10, 1), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, toneMapped: false }));
@@ -521,9 +517,7 @@ export class Pantry {
     for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(t * 1.7 - (p.getX(i) + 0.85) * 3) * 0.09 * (p.getX(i) + 0.85));
     p.needsUpdate = true;
   }
-  dispose() {
-    this.stage.actors.remove(this.flag, ...this.nuts);
-  }
+  dispose() { release(this.stage.actors, this.flag, ...this.nuts); }
 }
 
 // ----------------------------------------------------------------------------------------------------------------- cat
@@ -626,7 +620,7 @@ export class Cat {
       u.uWide.value += ((lock ? 0.62 : 0.26) - u.uWide.value) * ease(8, dt);   // the pupils widen just before it strikes
     }
   }
-  dispose() { this.stage.actors.remove(this.paw, this.head, this.marker); }
+  dispose() { release(this.stage.actors, this.paw, this.head, this.marker); }
 }
 
 // ----------------------------------------------------------------------------------------------------------------- show

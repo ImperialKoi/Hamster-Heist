@@ -46,7 +46,7 @@ export class Input {
 
   // Once per frame: gamepad buttons, also as keys for the menus
   poll() {
-    this.pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.connected && p.axes.length >= 2) || null;
+    try { this.pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.connected && p.axes.length >= 2) || null; } catch { this.pad = null; }   // some browsers refuse without https
     if (!this.pad) return;
     const b = this.pad.buttons, now = { jump: b[0]?.pressed, dash: b[2]?.pressed || b[1]?.pressed || b[7]?.value > 0.4 || b[5]?.pressed, Escape: b[9]?.pressed, KeyC: b[3]?.pressed, KeyR: b[8]?.pressed, Enter: b[0]?.pressed, Back: b[1]?.pressed,
       ArrowUp: b[12]?.pressed || this.pad.axes[1] < -0.6, ArrowDown: b[13]?.pressed || this.pad.axes[1] > 0.6, ArrowLeft: b[14]?.pressed || this.pad.axes[0] < -0.6, ArrowRight: b[15]?.pressed || this.pad.axes[0] > 0.6 };

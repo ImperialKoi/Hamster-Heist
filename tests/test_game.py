@@ -1,6 +1,6 @@
 """Plays the finished game in headless Chrome, the way a person would. Three browsers at once, about a minute.
 
-    python tests/test_game.py [menus duel lessons replays mash]
+    python tests/test_game.py [menus duel lessons replays mash soak pad]
 """
 import json, os, random, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
@@ -145,8 +145,35 @@ class Part:
         time.sleep(1)
         self.check("still alive after 30 seconds of random keys and clicks", b.eval("!!game.run && Number.isFinite(game.stage.camera.position.x) && document.getElementById('cover').classList.contains('gone')"), b.eval("document.getElementById('cover').textContent"))
 
+    def soak(self, b):
+        # 24 matches in a row on two maps; what the game holds in memory must not grow
+        b.eval("(async () => { const E = game.E; window.bots = () => new E.BotPlayer('raider'); })()")
+        seen = []
+        for k in range(24):
+            b.eval(f"game.act('duel', {{ rung: {k % 8 + 1}, stage: {7 - k % 2} }})")
+            self.until("game.screens.open === 'versus' && game.run?.state === 'ready'", 30)
+            b.eval("game.run.match.players[0] = bots(), game.run.match.players[0].reset(game.run.game, 0), game.act('ready'), game.run.clock = 99, game.run.speed = 200, 1")
+            self.until("game.screens.open === 'result'", 40)
+            if k % 8 == 7: seen.append(b.eval("[game.stage.renderer.info.memory.geometries, game.stage.renderer.info.memory.textures, game.stage.renderer.info.programs.length, document.querySelectorAll('*').length, Math.round(performance.memory.usedJSHeapSize / 1e6)]"))
+        self.check("24 matches: geometries, textures, programs, page elements do not pile up", all(a <= b + (12 if i in (1, 3) else 2) for i, (a, b) in enumerate(zip(seen[2][:4], seen[1][:4]))), seen)
+        self.check("24 matches: memory stays level", seen[2][4] < seen[0][4] * 1.5 + 60, seen)
 
-names = [a for a in sys.argv[1:]] or ["menus", "duel", "lessons", "replays", "mash"]
+    def pad(self, b):
+        b.eval("window.padB = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), window.padA = [0, 0, 0, 0], navigator.getGamepads = () => [{ connected: true, axes: padA, buttons: padB, vibrationActuator: null }], 1")
+        push = lambda i, t=.12: (b.eval(f"padB[{i}] = {{ pressed: true, value: 1 }}, 1"), time.sleep(t), b.eval(f"padB[{i}] = {{ pressed: false, value: 0 }}, 1"), time.sleep(.15))
+        push(13); push(0); time.sleep(.5)                         # down, A
+        self.check("gamepad: opens a menu", self.open() not in ("title", None), self.open())
+        push(1); self.until("game.screens.open === 'title'", 10)   # B
+        b.eval("document.querySelector('.play').focus()"); push(0); self.until("game.screens.open === 'versus'", 20); push(0)
+        self.until("game.run.state === 'play'", 8)
+        x = b.eval("game.run.game.balls[0].x"); b.eval("padA[0] = .9, padA[1] = -.4, 1"); time.sleep(.9); b.eval("padA[0] = padA[1] = 0, 1")
+        self.check("gamepad: the stick rolls, also at an angle", b.eval("game.run.game.balls[0].x") > x + 1.5 and b.eval("game.run.game.balls[0].y") > -2.2, b.eval("[game.run.game.balls[0].x, game.run.game.balls[0].y]"))
+        b.eval("window.high = 0; window.ju = setInterval(() => (high = Math.max(high, game.run.game.balls[0].z)), 4)"); push(0); time.sleep(.4)
+        self.check("gamepad: A jumps", b.eval("clearInterval(ju), high") > 1.0)
+        push(9); self.check("gamepad: Menu pauses", self.open() == "pause")
+
+
+names = [a for a in sys.argv[1:]] or ["menus", "duel", "lessons", "replays", "mash", "soak", "pad"]
 with ThreadPoolExecutor(3) as pool:
     parts = list(pool.map(lambda n: Part(n).run(), names))
 for p in parts: print("\n".join(p.lines))
