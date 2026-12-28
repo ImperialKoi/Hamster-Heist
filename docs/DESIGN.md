@@ -55,13 +55,15 @@ Every stage is the same game with a shorter list, its own map and one new idea.
 - Duels: against itself, against older versions, against scripted bots.
 - Every 1000th match and every record is saved as a JSON replay.
 
-## 4. The browser game (plan)
-- **Camera**: default is a fixed-angle diorama view that frames both hamsters (W is always "away", no mouse needed). C = chase camera.
-- **Duel** first: the front page starts a match. Opponents are real training snapshots, picked by measured strength about 150 Elo apart, each a
-  hamster with its own name, coat and hat. Auto mode moves you up and down the ladder. The newest snapshot is "today's challenger".
-- **Campaign**: the eight stages against bronze / silver / gold ghosts from the training log. "Evolution race": rounds 1, 1000, 5000 ... as ghosts.
-- **Replay theatre** and **Training lab** (progress, strength over time).
-- Feedback: synthesised sound, hit pause, camera shake, the AI's mood on its face (from its own win estimate), replay of the turning point.
+## 4. The browser game
+- **Camera**: default is a fixed-angle diorama view that frames both hamsters (W is always "away", no mouse needed). C = camera behind your hamster.
+- **Duel** first: the front page starts a match. Opponents are real training snapshots, picked by measured strength, evenly spaced, each a hamster
+  with its own name, coat and hat. After a win the next one is suggested, after a loss the one before.
+- **Wardrobe**: the first win against a rival earns its hat or fur colour. A reason to climb the whole ladder.
+- **Lessons**: the eight stages, 1-6 against bronze / silver / gold ghosts (real AI runs on the same night), 7-8 against rivals 3, 5 and 8.
+- **Watch it learn**: untrained, 1,000, 5,000 ... rounds on the same board at once, with name tags. Join in with Enter.
+- **Replay theatre** (graph, jumps, cameras, speeds) and **Training lab** (a lab notebook, live).
+- Feedback: synthesised sound and music that follows the tension, hit pause, camera shake, rubber-stamp call-outs, tips that disappear once understood.
 
 ## 5. How we know it is good
 `tests/test_engine.py` (rules, symmetry, exploits, fuzz), `tests/fairness.py`, `tests/bot_stats.py` (pace and balance).
