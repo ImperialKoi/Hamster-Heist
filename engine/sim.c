@@ -112,6 +112,7 @@ static void nearest_stand(const World *w, v3 p, int *x, int *y) {
 }
 
 static float SIN64[65];  // sine of 0..64 / 256 turns
+static uint8_t EVERY[256];  // 0, 1, 2, ...
 
 static void world_init(World *w, const MapDef *m) {
   memset(w, 0, sizeof *w);
@@ -122,7 +123,7 @@ static void world_init(World *w, const MapDef *m) {
   w->gy = (m->y0 + m->y1) * 0.5f - (float)hy * G;
   w->gw = 2 * hx + 1;
   w->gh = 2 * hy + 1;
-  if (w->gw > GW_MAX || w->gh > GH_MAX) __builtin_trap();
+  if (w->gw > GW_MAX || w->gh > GH_MAX || m->n_solids > 256) __builtin_trap();
   for (int k = 0; k < m->n_solids; k++)
     if (m->solids[k].bounce > 0.0f) w->gum[w->n_gums++] = m->solids[k].c;
 
@@ -194,6 +195,7 @@ static void world_init(World *w, const MapDef *m) {
 }
 
 void worlds_init(void) {
+  for (int i = 0; i < 256; i++) EVERY[i] = (uint8_t)i;
   for (int i = 0; i <= 64; i++) {
     float c;
     hm_sincos((float)i * (1.0f / 256.0f), &SIN64[i], &c);
@@ -349,9 +351,9 @@ typedef struct { bool floor; v3 normal; float floor_hit, wall_hit; bool boing; }
 static Contact collide(const World *w, v3 *p, v3 *v, float radius, float bounce) {
   Contact c = {0};
   int cx = hm_floor(p->x - w->gx), cy = hm_floor(p->y - w->gy);
-  if (cx < 0 || cy < 0 || cx >= GW_MAX / 2 || cy >= GH_MAX / 2) return c;
-  const uint8_t *list = w->cell[cy][cx];
-  int n = w->cell_n[cy][cx];
+  const uint8_t *list = EVERY;  // off the grid, falling past the edge: only the outer walls are near, so just try them all
+  int n = w->def->n_solids;
+  if (cx >= 0 && cy >= 0 && cx < GW_MAX / 2 && cy < GH_MAX / 2) list = w->cell[cy][cx], n = w->cell_n[cy][cx];
   // Always resolve the deepest contact first. Two flush surfaces then act as one, without a bump at the seam.
   for (int it = 0; it < 4; it++) {
     float deepest = 0.0f, launch = 0.0f;

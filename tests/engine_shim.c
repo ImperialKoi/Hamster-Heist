@@ -51,6 +51,29 @@ API void e_matches(int stage, int k0, int k1, int n, unsigned long long seed, in
   }
 }
 
+// How deep a sphere is inside the scenery, and which solid it is in.
+static float depth(const World *w, v3 p, float r, int *which) {
+  float worst = 0; v3 n;
+  for (int k = 0; k < w->def->n_solids; k++) { float d = solid_hit(&w->def->solids[k], p, r, &n); if (d > worst) worst = d, *which = k; }
+  return worst;
+}
+API float e_deepest(int stage, int n, unsigned long long seed, float *where) {  // out: x y z, solid, tick, seed offset, 0 hamster / 1 walnut, speed
+  static Game g; float worst = 0; Rng r = rng_make(seed, 6);
+  for (int m = 0; m < n; m++) {
+    game_init(&g, stage, seed + m); uint32_t in[2] = {0, 0}; int hold[2] = {0, 0};
+    while (g.phase != G_DONE) {
+      for (int i = 0; i < 2; i++) if (--hold[i] <= 0) in[i] = rng_u32(&r) & 2047, hold[i] = 1 + rng_int(&r, 40);
+      game_tick(&g, in[0], in[1]);
+      for (int i = 0; i < 3; i++) {
+        if (i < 2 ? i >= g.n_players || g.b[i].respawn > 0 : !(g.st->lying[NUT] && g.nut.live)) continue;
+        v3 p = i < 2 ? g.b[i].p : g.nut.p, v = i < 2 ? g.b[i].v : g.nut.v; int k = -1; float d = depth(g.w, p, i < 2 ? BALL_R : NUT_R, &k);
+        if (d > worst) { worst = d; where[0] = p.x; where[1] = p.y; where[2] = p.z; where[3] = k; where[4] = g.tick; where[5] = m; where[6] = i == 2; where[7] = len(v); }
+      }
+    }
+  }
+  return worst;
+}
+
 // Random button mashing with every rule checked after every tick. Returns 0, or the number of the broken rule and *when.
 API int e_fuzz(int stage, int n, unsigned long long seed, int *when, long long *ticks) {
   static Game g;

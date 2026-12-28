@@ -4,7 +4,7 @@
  "props": [
   {"model": "desk_top", "at": [0, 0, 0]},
   {"model": "back_wall", "at": [0, 11, 0]},
-  {"model": "matchbox", "at": [-14, -2.5, 0], "mirror": true},
+  {"model": "matchbox", "at": [-14, -2.5, 0], "mirror": "matchbox_blue"},
   {"model": "book_atlas", "at": [0, 7.4, 0]},
   {"model": "book_novel", "at": [0, 7.9, 0.9]},
   {"model": "wooden_box", "at": [0, 8.4, 1.7]},
