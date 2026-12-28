@@ -96,3 +96,10 @@ Decisions:
 - Found by testing: the web server refused connections on a busy machine (queue of 5, now 128); one impossible number could silence all sound for good (guarded);
   clumsiness ("heat") hardly weakens the AI because 12 decisions a second average out, so weak rivals must be younger brains.
 - `python3` in Git Bash is the Store stub, and `flock` is missing: `tests/test_package.py` brings its own stand-ins for both.
+- **Learning rate**: after 700 M decisions a rate of 1e-3 stood still, 4e-4 gained 50 points in 45 minutes. The Pi trains for weeks, so rate and randomness bonus now
+  shrink with the square root of the decisions. The AI beats its own older versions far more clearly (92 %) than the scripted raider (62 %): it had become used to its own
+  kind. Hence sparring partners with random characters and older versions that play less carefully (`variety`).
+- **Stalls** of up to 1 s came from the browser preparing each kind of paper, mask and shadow the first time it is drawn, not from our code. Cure: `rehearse()` and `warmUp()`.
+- **Reading the code found what tests had not**: rematch followed the rival, R twice left ghosts on the desk, a missing file left the cover closed. All tested now.
+- Windows animation effects are off on this PC, so Chrome reports "reduced motion" and the game starts in its calm style. Test the lively one with
+  `localStorage` settings `calm: false`.
