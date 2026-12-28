@@ -323,6 +323,18 @@ export class Stage3D {
     this.jelly = [...(this.jelly || []).filter((j) => j.i !== best || j.mesh !== mesh), { mesh, i: best, home: this.jelly?.find((j) => j.i === best && j.mesh === mesh)?.home ?? m, t: 0 }];
   }
 
+  // Draws everything once, hidden things too. Otherwise the graphics driver prepares each of them when it first appears, in the middle of a match.
+  warmUp() {
+    const hidden = [], outside = [];
+    this.scene.traverse((o) => {
+      if (!o.visible) { hidden.push(o); o.visible = true; }
+      if (o.frustumCulled && o.isMesh) { outside.push(o); o.frustumCulled = false; }
+    });
+    this.renderer.render(this.scene, this.camera);
+    hidden.forEach((o) => (o.visible = false));
+    outside.forEach((o) => (o.frustumCulled = true));
+  }
+
   render(dt = 0) {
     this.jelly = (this.jelly || []).filter((j) => {
       j.t += dt;

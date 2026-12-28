@@ -129,6 +129,16 @@ export class Hamster {
     }
     this.phase = 0;
     this.stuffed = 0;
+    this.most = this.layers = shells;
+  }
+
+  // Far away a few layers of fur look the same as many. pixels: size on the screen
+  detail(pixels) {
+    const n = Math.max(5, Math.min(this.most, Math.round(pixels / 8)));
+    if (Math.abs(n - this.layers) < 2 && n !== this.most) return;
+    this.layers = n;
+    this.fur.userData.u.uShells.value = n;
+    for (const k in this.parts) if (this.parts[k].material === this.fur) this.parts[k].geometry.instanceCount = n;
   }
 
   // speed in units/s, stuffed 0..1

@@ -214,6 +214,7 @@ export class HamsterActor {
     this.group.scale.setScalar(ball.dashing ? 1.04 : 1);
     this.speed += (Math.max(sp, ball.revving ? 9 : 0) - this.speed) * ease(12, dt);
     const load = ball.load;
+    if (!this.ghost) this.hamster.detail(this.stage.renderer.domElement.height / (2 * Math.tan((this.stage.camera.fov * Math.PI) / 360) * cam.distanceTo(at)));
     this.hamster.update(dt, ball.grounded || ball.revving ? this.speed : this.speed * 0.5 + 2, load / CHEEKS);
 
     // Light, shadow below, dash ring

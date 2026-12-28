@@ -41,6 +41,7 @@ class Run {
     this.show.hamsters.forEach((h) => (h.pose = true));
     stage.night(0);
     stage.rig.snap = true;
+    stage.warmUp();
     return this;
   }
   get game() { return this.match.game; }
@@ -272,6 +273,7 @@ async function change(make) {                                      // leaves the
   run?.close();
   run = null;
   const next = await make();
+  await calm(120);
   if (token !== turnToken) { next?.close(); return null; }
   run = next;
   $('cover').classList.add('gone');
@@ -516,6 +518,33 @@ function frame(now) {
   if (ms < 200) stage.watchSpeed(ms);
 }
 
+// The browser prepares each kind of paper, stamp and shadow when it first draws it, and that takes a moment. A dress rehearsal behind
+// the cover (which is why the cover lets a trace of light through) spares the match these little stops.
+async function rehearse() {
+  const race = [1, 2, 3].map((medal) => ({ medal, seconds: 40 - medal * 10 })), s = { points: [1000, 700], stored: [[20, 2, 1], [5, 5, 0]], cheeks: [[3, 1], [2, 0]], seconds: 9, night: 0.8, overtime: true, open: [true, true] };
+  hud.begin({ stage: E.STAGES[DESK], players: [{ name: 'You', you: true }, { name: 'Captain Fold' }] });
+  hud.update(s, 0);
+  hud.goal(race);
+  await calm(500);
+  hud.update({ ...s, points: [900, 800], stored: [[18, 2, 2], [6, 5, 1]] }, 0);
+  ['good', 'bad', 'gold'].forEach((tone, side) => hud.stamp('Rehearsal', { tone, side }));
+  ['good', 'info', 'bad'].forEach((tone, i) => hud.pop(300 + i * 200, 300, '+6', tone));
+  hud.hint('Rehearsal', ['Space']);
+  hud.count(3);
+  await calm(400);
+  hud.stamp('Rehearsal', { tone: 'info' });
+  hud.count(0);
+  hud.hint(null);
+  await calm(950);                                                // until "Go!" has flown past
+  hud.clear();
+}
+// Waits until the pictures come smoothly again, at least `ms`, at most four seconds.
+const calm = (ms) => new Promise((done) => {
+  let good = 0, last = performance.now();
+  const t0 = last, look = (now) => { good = now - last < 45 ? good + 1 : 0; last = now; (good > 5 && now - t0 > ms) || now - t0 > 4000 ? done() : requestAnimationFrame(look); };
+  requestAnimationFrame(look);
+});
+
 async function start() {
   if (!document.createElement('canvas').getContext('webgl2')) throw new Error('This browser has no WebGL 2, which the game needs. A current Chrome, Edge, Firefox or Safari will do.');
   await Promise.all([E.loadEngine(), document.fonts.load("800 20px Baloo"), document.fonts.load("20px Hand")]);
@@ -540,13 +569,14 @@ async function start() {
   const good = ladder?.rivals?.length && ladder.rules === E.rulesId();
   data = { rivals: good ? ladder.rivals : STAND_INS, medals, evolution: good ? evolution : null, replays };
   const q = new URLSearchParams(location.search);
+  await rehearse();
   requestAnimationFrame(frame);
   if (q.get('replay')) await replay({ url: q.get('replay') });
   else if (q.get('duel')) await duel({ rung: +q.get('duel'), stage: +(q.get('stage') || DESK + 1) - 1 });
   else if (q.get('race')) await race({ index: +q.get('race') - 1 });
   else if (q.get('stage')) await solo({ index: +q.get('stage') - 1 });
   else await showTitle();
-  stage.prepare('tin');                                            // the other arena, in the background
+  setTimeout(() => run?.mode === 'title' && stage.prepare('tin'), 1500);   // the other arena, while nobody plays
   window.game = { E, stage, get run() { return run; }, screens, hud, sound, store, data, act, input };   // for tests and the curious
   window.ready = true;
 }
