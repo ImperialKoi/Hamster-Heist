@@ -202,15 +202,15 @@ class Run {
     switch (e.type) {
       case 'RAM': you('Bonk!', 'Ouch!', 'good'); input.rumble(mine ? 0.4 : 0.9, 160); break;
       case 'CLASH': say('Clonk!', 'info'); input.rumble(0.6, 120); break;
-      case 'PART_DONE': you(`All ${NAMES[e.n]}!`, `${this.names[1]} has all ${NAMES[e.n]}`, 'gold', 'info'); break;
-      case 'OPEN': if (e.n) you('Your nest is open!', 'Raid time!', 'bad', 'good', 12); break;
+      case 'PART_DONE': you(`All ${NAMES[e.n]}!`, `All ${NAMES[e.n]}!`, 'gold', 'info'); break;
+      case 'OPEN': if (e.n) you('Nest open!', 'Raid time!', 'bad', 'good', 12); break;
       case 'RAID': you('Mine now!', 'Raided!', 'good', 'bad', 8); break;
       case 'FALL': you('Butterpaws!', 'Down it goes!', 'bad'); if (mine) input.rumble(0.5, 200); break;
       case 'CAT_AIM': if (mine) say('The cat sees you!', 'bad'); break;
       case 'CAT_HIT': you('Squished!', 'Squished!', 'bad', 'good'); if (mine) input.rumble(1, 260); break;
       case 'CAT_SLAM': if (!this.game.events().some((q) => q.type === 'CAT_HIT') && this.wasAimed) say('Missed you!', 'good'); break;
       case 'NUT_HIT': if (e.who >= 0) { const n = this.game.nut; this.shot = { who: e.who, far: Math.hypot(n.x - (e.who ? 1 : -1) * Math.abs(stage.map.nests[0]?.[0] ?? 0), n.y - (stage.map.nests[0]?.[1] ?? 0)) }; } break;
-      case 'NUT_HOME': you(this.shot?.who === e.who && this.shot.far > 6.5 ? 'What a shot!' : 'Walnut!', `${this.names[1]} got a walnut`, 'gold', 'info'); break;
+      case 'NUT_HOME': you(this.shot?.who === e.who && this.shot.far > 6.5 ? 'What a shot!' : 'Walnut!', 'Walnut!', 'gold', 'info'); break;
       case 'OVERTIME': say('Next one wins!', 'gold'); sound.music('overtime', { tension: 1 }); break;
     }
     if (e.type === 'CAT_AIM') this.wasAimed = mine;
