@@ -15,7 +15,7 @@ const getJson = async (url) => { try { const r = await fetch(url); return r.ok ?
 const YOU = { color: TEAM[0], coat: 'ginger', mark: 0 }, you = () => ({ ...YOU, ...store.look }), DESK = 7, TIN = 6, MEDAL_RUNGS = [3, 5, 8];
 const NAMES = ['seeds', 'berries', 'walnuts'];
 
-let stage, sound, hud, screens, input, fx, run = null, title = null, data = {};
+let stage, sound, hud, screens, input, fx, run = null, data = {};
 
 // Until an AI has been trained, the scripted bots stand in.
 const STAND_INS = [['crumb', 'Crumb', 'cream', null, 'idle'], ['pip', 'Pip', 'cocoa', null, 'rookie'], ['biscuit', 'Biscuit', 'slate', 'scarf_felt', 'forager'], ['foil', 'The Foil King', 'soot', 'crown_foil', 'raider']]
@@ -97,18 +97,25 @@ class Run {
 
   // Same players, fresh night
   async again(seed) {
+    if (this.busy) return false;                                   // somebody hammers on the R key
+    this.busy = true;
     this.show.dispose();
     this.match.restart(seed ?? (this.keepSeed ? this.seed : undefined));
     this.seed = this.match.game.seed;
     for (const g of this.ghosts) g.match.restart(g.match.game.seed);
-    Object.assign(this, { acc: 0, state: 'ready', clock: 0, sum: [0, 0], quietFor: {}, said: {}, speed: 1, paused: false });
-    this.show = await Show.create(stage, this.match, this.looks, this.ghosts, fx);
-    this.show.me = Math.max(0, this.me);
+    Object.assign(this, { acc: 0, state: 'ready', clock: 0, sum: [0, 0], sumAt: [], quietFor: {}, said: {}, speed: 1, paused: false, follow: undefined, shot: undefined, tip: null, tipAt: undefined, beep: null, wasAimed: false, told: false });
+    const show = await Show.create(stage, this.match, this.looks, this.ghosts, fx);
+    this.busy = false;
+    if (this.closed) return show.dispose(), false;
+    this.show = show;
+    show.me = Math.max(0, this.me);
     this.label();
     input.wait.jump = input.wait.dash = 0;
+    return true;
   }
 
   close() {
+    this.closed = true;
     this.tags?.forEach((t) => t.el.remove());
     this.arrows?.forEach((el) => el.remove());
     this.show?.dispose();
@@ -202,7 +209,7 @@ class Run {
       case 'CAT_AIM': if (mine) say('The cat sees you!', 'bad'); break;
       case 'CAT_HIT': you('Squished!', 'Squished!', 'bad', 'good'); if (mine) input.rumble(1, 260); break;
       case 'CAT_SLAM': if (!this.game.events().some((q) => q.type === 'CAT_HIT') && this.wasAimed) say('Missed you!', 'good'); break;
-      case 'NUT_HIT': if (e.who >= 0) { const st = this.game.stage, n = this.game.nut; this.shot = { who: e.who, far: Math.hypot(n.x - (e.who ? 1 : -1) * Math.abs(stage.map.nests[0]?.[0] ?? 0), n.y - (stage.map.nests[0]?.[1] ?? 0)) }; } break;
+      case 'NUT_HIT': if (e.who >= 0) { const n = this.game.nut; this.shot = { who: e.who, far: Math.hypot(n.x - (e.who ? 1 : -1) * Math.abs(stage.map.nests[0]?.[0] ?? 0), n.y - (stage.map.nests[0]?.[1] ?? 0)) }; } break;
       case 'NUT_HOME': you(this.shot?.who === e.who && this.shot.far > 6.5 ? 'What a shot!' : 'Walnut!', `${this.names[1]} got a walnut`, 'gold', 'info'); break;
       case 'OVERTIME': say('Next one wins!', 'gold'); sound.music('overtime', { tension: 1 }); break;
     }
@@ -211,6 +218,7 @@ class Run {
 
   // First steps: one tip at a time, each shown until it has been understood once.
   teach() {
+    if (this.game.tick % 3) return;
     const g = this.game, b = g.balls[0], t = g.tick / 60, st = g.stage, did = store.helped, pad = input.used === 'pad';
     const tips = [
       ['roll', t > 0.2, () => b.speed > 5, pad ? 'Roll with the left stick' : 'Roll', pad ? null : ['W', 'A', 'S', 'D']],
@@ -272,7 +280,17 @@ async function change(make) {                                      // leaves the
   await new Promise((r) => setTimeout(r, 180));
   run?.close();
   run = null;
-  const next = await make();
+  let next;
+  try { next = await make(); } catch (e) {                         // a file is missing or broken: say so and go back to the start
+    console.error(e);
+    const p = $('cover').querySelector('p'), before = p.textContent;
+    p.textContent = `That did not work: ${e.message}`;
+    await new Promise((r) => setTimeout(r, 2500));
+    p.textContent = before;
+    if (token === turnToken && !change.failed) { change.failed = true; await showTitle(); }
+    return null;
+  }
+  change.failed = false;
   await calm(120);
   if (token !== turnToken) { next?.close(); return null; }
   run = next;
@@ -284,7 +302,7 @@ async function showTitle() {
   const r = data.rivals;
   await change(async () => {
     const a = r[Math.min(r.length - 1, 5)], b = r[r.length - 1], q = new Run({ mode: 'title', me: -1, stage: DESK, players: [await rivalPlayer(a), await rivalPlayer(b)], looks: [YOU, lookOf(b)], names: ['', ''], short: true });
-    q.finished = () => q.again().then(() => q.begin(false));
+    q.finished = () => q.again().then((ok) => ok && q.begin(false));
     await q.open();
     q.begin(false);
     stage.rig.mode = 'drift';
@@ -297,13 +315,13 @@ async function showTitle() {
 }
 const suggested = () => data.rivals[Math.min(Math.max(store.ladder.rung, 1), data.rivals.length) - 1];
 
-async function duel({ rung, stage: s = DESK, medal = 0 }) {
+async function duel({ rung, stage: s = DESK, fromStages = false }) {
   const rival = data.rivals[Math.min(Math.max(rung, 1), data.rivals.length) - 1];
   screens.hide();
-  const q = await change(async () => new Run({ mode: 'duel', stage: s, rival, medal, players: [(g) => human(g), await rivalPlayer(rival)], looks: [you(), lookOf(rival)], names: ['You', rival.name] }).open());
+  const q = await change(async () => new Run({ mode: 'duel', stage: s, rival, fromStages, players: [(g) => human(g), await rivalPlayer(rival)], looks: [you(), lookOf(rival)], names: ['You', rival.name] }).open());
   if (!q) return;
   q.finished = duelOver;
-  q.game.stage && (stage.rig.mode = 'close');
+  stage.rig.mode = 'close';
   sound.quiet(false);
   sound.music(null);
   screens.show('versus', { rival, stage: E.STAGES[s] });
@@ -319,16 +337,11 @@ function duelOver(q) {
   if (won && PRIZES[id] && !store.won.includes(id)) { prize = PRIZES[id]; store.won.push(id); if (prize.wear) store.look.wear = prize.wear; }
   if (won) { medal = MEDAL_RUNGS.filter((r) => q.rival.rung >= Math.min(r, data.rivals.length)).length; award(q.stage, medal); }
   save();
-  screens.show('result', { mode: 'duel', won, players: summary(q), seconds: g.tick / 60, best: null, medal: q.fromStages ? medal : 0, stage: g.stage, rival: q.rival, next: suggested(), up: L.rung > before, prize, line: remark(q, won) });
+  screens.show('result', { mode: 'duel', won, players: summary(q), seconds: g.tick / 60, best: null, medal: q.fromStages ? medal : 0, stage: g.stage, rival: q.rival, next: won && q.rival.rung === data.rivals.length ? null : suggested(), up: L.rung > before, prize, line: remark(q, won) });
 }
 
 async function solo({ index }) {
-  if (index >= TIN) {
-    const have = store.medals[index]?.medal || 0;
-    await duel({ rung: MEDAL_RUNGS[Math.min(have, 2)], stage: index });
-    if (run) run.fromStages = true;
-    return;
-  }
+  if (index >= TIN) return duel({ rung: MEDAL_RUNGS[Math.min(store.medals[index]?.medal || 0, 2)], stage: index, fromStages: true });
   screens.hide();
   const plan = data.medals?.stages.find((s) => s.stage === index + 1), have = store.medals[index]?.medal || 0;
   const goal = plan?.ghosts.find((g) => g.medal === Math.min(3, have + 1)) || plan?.ghosts.at(-1), tape = goal && (await getJson(goal.file));
@@ -432,6 +445,7 @@ function remark(q, won) {
   }
   if (won === null) return 'Nobody blinked. Not even the cat.';
   if (won) {
+    if (q.rival?.rung === data.rivals.length) return 'The last one. The desk is yours now.';
     if (me.raided > 8) return 'What is theirs was never really theirs.';
     if (gap < 150) return 'By a whisker!';
     if (foe.catHits > 1) return 'The cat would like a share of the credit.';
@@ -453,15 +467,16 @@ const acts = {
   ready: () => { screens.hide(); run?.begin(); },
   settings: () => { sound.volume(store.settings); stage.resize(); if (run && run.mode !== 'title') stage.rig.mode = run.camera(); },
   resume: () => { screens.hide(); run.paused = false; sound.quiet(false); },
-  restart: async () => { screens.hide(); await run.again(); sound.quiet(false); run.begin(); },
-  again: async () => { if (run.mode === 'replay') return run.controls.seek(0); screens.hide(); await run.again(); run.begin(); },
+  restart: async () => { const q = run; screens.hide(); if (await q.again()) { sound.quiet(false); q.begin(); } },
+  again: async () => { const q = run; if (q.mode === 'replay') return q.controls.seek(0); screens.hide(); if (await q.again()) q.begin(); },
   next: () => { if (run.mode === 'duel' && !run.fromStages) duel({ rung: suggested().rung, stage: run.stage }); else if (run.stage < DESK) solo({ index: run.stage + 1 }); else showTitle(); },
   leave: () => (run?.fromStages || run?.mode === 'stage' ? showTitle().then(() => openScreen('stages')) : showTitle()),
   watch: () => {                                                   // the match just played, as a replay
     replay({ json: run.match.record(run.names.map((name) => ({ kind: 'name', name }))) });
   },
 };
-const act = (name, d = {}) => acts[name]?.(d);
+const NEEDS_RUN = new Set(['resume', 'restart', 'again', 'next', 'watch']);
+const act = (name, d = {}) => { if (run || !NEEDS_RUN.has(name)) return acts[name]?.(d); };   // between two games there is none for a moment
 
 function openScreen(name) {
   if (name === 'theatre') return showTheatre();

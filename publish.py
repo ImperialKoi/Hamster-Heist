@@ -161,44 +161,51 @@ def main():
         out.append(dict(round=max(1, b["round"]), hours=round(hour(b), 2), brain=f"ai/evo-{i + 1}.brain"))
     write(os.path.join(AI, "evolution.json"), dict(brains=out))
 
-    # ---- ghosts: gold is how the best one usually does it, silver and bronze are slower
+    # ---- ghosts: gold is how the age that masters a lesson best usually does it, silver and bronze are slower
     stages = []
     for s in range(1, 7):
         solo = lambda b, seed, *more: json.loads(tool("solo", "--brain", b["path"], "--stage", s, "--seed", seed, *more, check=False).stdout or "{}")
-        tries = []
-        for seed in range(100, 106 if quick else 116):    # a night on which it does as well as usual
-            r = solo(best, seed, "--tries", 16)
-            if r.get("finished", 0) >= 0.6:
-                tries.append((r["median"], seed))
-        if not tries:
+        def grade(b, seeds, tries):                       # (share of finished tries, usual time)
+            r = [solo(b, seed, "--tries", tries) for seed in seeds]
+            ok = [q for q in r if q.get("finished")]
+            return sum(q.get("finished", 0) for q in r) / len(r), sum(q["median"] for q in ok) / len(ok) if ok else 999
+        crowd = thin([b for b in brains if b["stage"] >= s and b["round"]], 6 if quick else 12)
+        crowd += [best] * (best not in crowd)
+        marks = {id(b): grade(b, (100, 107), 8 if quick else 16) for b in crowd}
+        sure = [b for b in crowd if marks[id(b)][0] >= 0.75]
+        master = min(sure, key=lambda b: marks[id(b)][1]) if sure else max(crowd, key=lambda b: marks[id(b)][0])
+        if marks[id(master)][0] < 0.3:
             print(f"  stage {s}: not learnt yet, no ghosts")
             continue
-        tries.sort()
-        gold, seed = tries[len(tries) // 2]
-        able = [(b, solo(b, seed, "--tries", 24)) for b in thin([b for b in brains if b["stage"] >= s and b["round"]], 8 if quick else 16)]
-        able = [(b, r) for b, r in able if r.get("finished", 0) >= 0.3]
-        ghosts = []
-        for medal, slower in ((1, 1.75), (2, 1.3), (3, 1.0)):
+        nights = [(r["median"], seed) for seed in range(100, 106 if quick else 114) for r in [solo(master, seed, "--tries", 16)] if r.get("finished", 0) >= 0.5]
+        nights.sort()
+        gold, seed = nights[len(nights) // 2] if nights else (marks[id(master)][1], 100)   # neither an easy night nor a hard one
+        able = [(b, r) for b in crowd for r in [solo(b, seed, "--tries", 24)] if r.get("finished", 0) >= 0.3]
+        ghosts, before = [], 0
+        for medal, slower in ((3, 1.0), (2, 1.3), (1, 1.75)):
             want, name = gold * slower, ("bronze", "silver", "gold")[medal - 1]
             file = f"replays/stage{s}-{name}.json"
-            b, r = (best, None) if medal == 3 else min(able, key=lambda x: abs(math.log(x[1]["median"] / want)), default=(best, None))
-            heat = 1.0
-            if medal < 3:                                 # fine-tune with a little clumsiness
+            b, options = master, [(0, 1.0)]
+            if medal < 3 and able:
+                b = min(able, key=lambda x: abs(math.log(x[1]["median"] / want)))[0]
                 options = []
-                for h in (0.7, 1.0, 1.4, 1.9, 2.5, 3.2):
+                for h in (0.7, 1.0, 1.5, 2.2, 3.2, 4.5):  # fine-tune with a little clumsiness
                     q = solo(b, seed, "--tries", 24, "--heat", h)
-                    if q.get("finished", 0) >= 0.25:
+                    if q.get("finished", 0) >= 0.2:
                         options.append((abs(math.log(q["median"] / want)), h))
-                heat = min(options)[1] if options else 1.0
-            r = solo(b, seed, "--tries", 40, "--heat", heat, "--why", name + " ghost", "--out", os.path.join(NEW, file))
-            if not r.get("seconds"):
-                continue
-            ghosts.append(dict(medal=medal, round=b["round"], seconds=r["seconds"], file=file))
+            heat, best_try = min(options, default=(0, 1.0))[1], None
+            for pick in (0.5, 0.7, 0.85, 1.0):            # slower tries of the same brain, until it is clearly behind the next better ghost
+                r = solo(b, seed, "--tries", 40, "--heat", heat, "--pick", pick, "--why", name + " ghost", "--out", os.path.join(NEW, file))
+                if r.get("seconds"):
+                    best_try = dict(medal=medal, round=b["round"], seconds=r["seconds"], file=file)
+                    if r["seconds"] > before * 1.12:
+                        break
+            if best_try:
+                ghosts.append(best_try)
+                before = best_try["seconds"]
         ghosts.sort(key=lambda g: g["medal"])
-        if [g["seconds"] for g in ghosts] != sorted((g["seconds"] for g in ghosts), reverse=True):
-            print(f"  stage {s}: order of ghosts {ghosts}")
         stages.append(dict(stage=s, seed=seed, ghosts=ghosts))
-        print(f"  stage {s} seed {seed}: " + ", ".join(f"{g['seconds']} s (round {g['round']:,})" for g in ghosts))
+        print(f"  stage {s} seed {seed}: " + ", ".join(f"{g['seconds']} s (round {g['round']:,})" for g in ghosts), flush=True)
     write(os.path.join(AI, "medals.json"), dict(stages=stages))
 
     # ---- replays worth watching

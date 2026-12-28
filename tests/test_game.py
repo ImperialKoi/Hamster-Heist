@@ -27,7 +27,7 @@ class Part:
                 getattr(self, self.name)(b)
             except Exception as e:
                 self.check("ran to the end", False, f"{type(e).__name__}: {str(e)[:300]}")
-            errors = [l for l in b.log if "404" not in l and not l.startswith("[warning] [Violation")]
+            errors = [l for l in b.log if "404" not in l and "not a brain file" not in l and not l.startswith("[warning] [Violation")]
             self.check("no errors in the console", not errors, errors[:3])
         return self
     def press(self, *codes, hold=0.03, after=0.12):
@@ -93,6 +93,13 @@ class Part:
         r = b.eval("({ won: game.screens.data.won, points: game.screens.data.players.map((p) => p.points), store: game.store.won, look: game.store.look, beaten: game.store.ladder.beaten })")
         self.check("the strongest brain beats the weakest rival", r["won"] is True, r)
         self.check("a first win fills the wardrobe", r["store"] == [b.eval("game.data.rivals[0].id")] and r["beaten"], r)
+        self.press("KeyR"); self.press("KeyR", after=0); self.until("game.run.state === 'play'", 10)
+        self.check("a rematch starts clean: your camera, your tips, nobody left over", b.eval("game.run.follow === undefined && game.run.tipAt !== undefined === !!game.run.tip && game.stage.actors.children.length") == b.eval("game.run.show && game.stage.actors.children.length"), b.eval("[game.run.follow, game.run.tip, game.run.tipAt]"))
+        n = b.eval("game.stage.actors.children.length")
+        for _ in range(3): b.eval("game.act('restart'), game.act('restart'), game.act('restart')"); time.sleep(.5)
+        self.check("hammering on R leaves nobody behind on the desk", b.eval("game.stage.actors.children.length") == n, (n, b.eval("game.stage.actors.children.length")))
+        self.until("game.run.state === 'play'", 6)
+        b.eval("game.run.speed = 60, 1"); self.until("game.screens.open === 'result'", 40)
         b.eval("game.act('watch')"); self.until("game.run?.mode === 'replay' && game.run.state === 'play'", 20)
         self.check("the match just played can be watched, exactly", b.eval("game.run.same"))
         b.eval("game.run.controls.seek(5000)"); time.sleep(.6)
@@ -100,6 +107,9 @@ class Part:
         for _ in range(4): self.press("KeyC")
         self.press("Space"); self.check("Space pauses a replay", b.eval("game.run.paused"))
         self.press("Escape"); self.until("game.screens.open === 'theatre'", 20)
+        b.eval("game.data.rivals.push({ rung: 9, id: 'nobody', name: 'Nobody', brain: 'ai/nobody.brain', coat: 'soot', line: '' }), game.act('duel', { rung: 9 })"); self.until("document.getElementById('cover').innerText.includes('did not work')", 15)
+        self.until("game.screens.open === 'title'", 20)
+        self.check("a missing brain is reported, and the game goes on", b.eval("game.run.mode") == "title")
 
     def lessons(self, b):
         plan = b.eval("game.data.medals.stages.map((q) => [q.stage, q.ghosts.map((g) => [g.medal, g.seconds, g.file])])")
