@@ -86,7 +86,7 @@ export function movingMaterial(m, lamp = { value: 1 }, key = 'moving') {
     s.uniforms.uLamp = lamp;
     s.uniforms.uFill = FILL;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', 'uniform float uLamp, uFill;\n#include <common>')
-      .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n reflectedLight.directDiffuse *= uLamp; reflectedLight.directSpecular *= uLamp;\n irradiance += uFill * vec3( 0.62, 0.66, 0.86 ) * ( 0.25 + 0.75 * max( 0.0, dot( normal, normalize( vViewPosition ) ) ) );');
+      .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n reflectedLight.directDiffuse *= uLamp; reflectedLight.directSpecular *= uLamp;\n irradiance += uFill * vec3( 0.80, 0.72, 0.70 ) * ( 0.25 + 0.75 * max( 0.0, dot( normal, normalize( vViewPosition ) ) ) );');
   };
   m.customProgramCacheKey = () => key + (k ? k.call(m) : '');
   return m;
@@ -409,7 +409,7 @@ export class CameraRig {
       dist = 27 + Math.sin(this.time * 0.043) * 2.5;
       put(g, Math.sin(this.time * 0.031) * 3, 1.5, 2.2);
     }
-    FILL.value += ((this.mode === 'close' ? 2.6 : 1) - FILL.value) * (this.snap ? 1 : ease(3, dt));
+    FILL.value += ((this.mode === 'close' ? 1.9 : 0.9) - FILL.value) * (this.snap ? 1 : ease(3, dt));
     const k = this.snap ? 1 : ease(follow, dt), s = this.snap ? 1 : ease(this.mode === 'desk' ? 1.6 : 4, dt);
     this.snap = false;
     this.at.lerp(g, k);

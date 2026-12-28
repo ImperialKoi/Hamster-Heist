@@ -7,11 +7,12 @@ import { Input } from './input.js';
 import { Screens } from './screens.js';
 import { Sound } from './sound.js';
 import { Stage3D } from './stage3d.js';
-import { save, store } from './store.js';
+import { PRIZES, save, store } from './store.js';
+import { pic } from '../assets/paper/drawings.js';
 
 const $ = (id) => document.getElementById(id), pick = (a) => a[Math.floor(Math.random() * a.length)];
 const getJson = async (url) => { try { const r = await fetch(url); return r.ok ? await r.json() : null; } catch { return null; } };
-const YOU = { color: TEAM[0], coat: 'ginger', mark: 0 }, DESK = 7, TIN = 6, MEDAL_RUNGS = [3, 5, 8];
+const YOU = { color: TEAM[0], coat: 'ginger', mark: 0 }, you = () => ({ ...YOU, ...store.look }), DESK = 7, TIN = 6, MEDAL_RUNGS = [3, 5, 8];
 const NAMES = ['seeds', 'berries', 'walnuts'];
 
 let stage, sound, hud, screens, input, fx, run = null, title = null, data = {};
@@ -53,6 +54,25 @@ class Run {
     add(this.show.hamsters[0], this.match, this.looks[0]);
     this.ghosts.forEach((g, i) => add(this.show.ghosts[i].actor, g.match, g.look));
   }
+  // Behind the hamster you do not see everything: paper arrows at the edge point to your nest, the rival and the walnut.
+  point() {
+    const on = stage.rig.mode === 'chase' && this.me >= 0 && this.state !== 'over', g = this.game, home = stage.map.nests[0], foe = this.show.hamsters[1]?.track;
+    if (on && !this.arrows) {
+      this.arrows = ['ball_ginger', 'ball_bluebell', 'walnut'].map((n, i) => { const el = document.createElement('div'); el.className = 'arrow'; el.append(pic(n)); if (!i) { el.replaceChildren('home'); el.classList.add('home'); } $('ui').firstChild.append(el); return el; });
+    }
+    if (!this.arrows) return;
+    const at = [home && [home[0], home[1], 0.5], foe && !g.balls[1].respawn && [foe.x, foe.y, foe.z], g.nut && [g.nut.x, g.nut.y, g.nut.z]], w = innerWidth, h = innerHeight;
+    this.arrows.forEach((el, i) => {
+      const s = on && at[i] && stage.toScreen(...at[i], (this.aim ??= {}));
+      if (!s || (s.seen && s.y > h * 0.24)) return void (el.style.opacity = 0);
+      // where it is as seen from you: right of the view or left, ahead or behind
+      const me = this.show.hamsters[0].track, dx = at[i][0] - me.x, dy = at[i][1] - me.y, yaw = stage.rig.yaw, a = Math.atan2(dx * Math.cos(yaw) - dy * Math.sin(yaw), dx * Math.sin(yaw) + dy * Math.cos(yaw));
+      const x = Math.sin(a), y = -Math.cos(a), k = Math.min((w * 0.45) / Math.max(1e-3, Math.abs(x)), (h * (y < 0 ? 0.2 : 0.4)) / Math.max(1e-3, Math.abs(y)));
+      el.style.opacity = 1;
+      el.style.transform = `translate(${w / 2 + x * k}px, ${h * 0.5 + y * k}px) translate(-50%, -50%)`;
+      el.style.setProperty('--to', `${a}rad`);
+    });
+  }
   tagAlong() {
     for (const t of this.tags || []) {
       const p = t.actor.track, s = stage.toScreen(p.x, p.y, p.z + 0.9), g = t.match.game, has = g.stage.need.reduce((a, n, k) => a + (n ? (g.stage.touch ? Math.round((g.points(0) * n) / 1000) : g.balls[0].stored(k)) : 0), 0);
@@ -89,6 +109,7 @@ class Run {
 
   close() {
     this.tags?.forEach((t) => t.el.remove());
+    this.arrows?.forEach((el) => el.remove());
     this.show?.dispose();
     this.match.free();
     for (const g of this.ghosts) g.match.free();
@@ -180,7 +201,8 @@ class Run {
       case 'CAT_AIM': if (mine) say('The cat sees you!', 'bad'); break;
       case 'CAT_HIT': you('Squished!', 'Squished!', 'bad', 'good'); if (mine) input.rumble(1, 260); break;
       case 'CAT_SLAM': if (!this.game.events().some((q) => q.type === 'CAT_HIT') && this.wasAimed) say('Missed you!', 'good'); break;
-      case 'NUT_HOME': you('Walnut!', `${this.names[1]} got a walnut`, 'gold', 'info'); break;
+      case 'NUT_HIT': if (e.who >= 0) { const st = this.game.stage, n = this.game.nut; this.shot = { who: e.who, far: Math.hypot(n.x - (e.who ? 1 : -1) * Math.abs(stage.map.nests[0]?.[0] ?? 0), n.y - (stage.map.nests[0]?.[1] ?? 0)) }; } break;
+      case 'NUT_HOME': you(this.shot?.who === e.who && this.shot.far > 6.5 ? 'What a shot!' : 'Walnut!', `${this.names[1]} got a walnut`, 'gold', 'info'); break;
       case 'OVERTIME': say('Next one wins!', 'gold'); sound.music('overtime', { tension: 1 }); break;
     }
     if (e.type === 'CAT_AIM') this.wasAimed = mine;
@@ -213,6 +235,7 @@ class Run {
     stage.rig.update(this.paused ? 0 : dt, stage.rig.mode === 'close' ? people.slice(0, 1) : this.solo ? people.slice(0, 1) : people);
     if (this.mode === 'title') return;
     this.tagAlong();
+    this.point();
     hud.update({ points: g.balls.map((b, i) => g.points(i)), stored: g.balls.map((b) => [b.stored(0), b.stored(1), b.stored(2)]), cheeks: g.balls.map((b) => [b.cheeks(0), b.cheeks(1)]),
       seconds: g.secondsLeft, night: g.night, overtime: g.phase === E.PHASE.OVERTIME, open: g.balls.map((b) => b.open) }, dt);
     if (this.tape) hud.replayAt({ tick: g.tick, speed: this.speed, paused: this.paused });
@@ -221,6 +244,7 @@ class Run {
       if (this.sum[i] && g.tick - this.sumAt[i] > 20) {
         const p = this.show.hamsters[i].track, s = stage.toScreen(p.x, p.y, p.z + 1.4);
         if (s.seen) hud.pop(s.x, s.y, '+' + this.sum[i], i === this.me ? 'good' : 'info');
+        if (this.sum[i] >= 7 && i === this.me) hud.stamp('Big haul!', { tone: 'gold', side: two ? 0 : undefined });
         this.sum[i] = 0;
       }
     // Sound that never stops: rolling, winding up, the cat, the music's tension
@@ -274,7 +298,7 @@ const suggested = () => data.rivals[Math.min(Math.max(store.ladder.rung, 1), dat
 async function duel({ rung, stage: s = DESK, medal = 0 }) {
   const rival = data.rivals[Math.min(Math.max(rung, 1), data.rivals.length) - 1];
   screens.hide();
-  const q = await change(async () => new Run({ mode: 'duel', stage: s, rival, medal, players: [(g) => human(g), await rivalPlayer(rival)], looks: [YOU, lookOf(rival)], names: ['You', rival.name] }).open());
+  const q = await change(async () => new Run({ mode: 'duel', stage: s, rival, medal, players: [(g) => human(g), await rivalPlayer(rival)], looks: [you(), lookOf(rival)], names: ['You', rival.name] }).open());
   if (!q) return;
   q.finished = duelOver;
   q.game.stage && (stage.rig.mode = 'close');
@@ -289,10 +313,11 @@ function duelOver(q) {
   store.matches++;
   if (won) { L.beaten[id] = (L.beaten[id] || 0) + 1; L.rung = Math.min(data.rivals.length, Math.max(L.rung, q.rival.rung) + (q.rival.rung >= L.rung ? 1 : 0)); L.losses = 0; }
   else if (won === false && q.rival.rung <= L.rung) { L.losses++; L.rung = Math.max(1, L.rung - (L.losses >= 2 ? 2 : 1)); }
-  let medal = 0;
+  let medal = 0, prize = null;
+  if (won && PRIZES[id] && !store.won.includes(id)) { prize = PRIZES[id]; store.won.push(id); if (prize.wear) store.look.wear = prize.wear; }
   if (won) { medal = MEDAL_RUNGS.filter((r) => q.rival.rung >= Math.min(r, data.rivals.length)).length; award(q.stage, medal); }
   save();
-  screens.show('result', { mode: 'duel', won, players: summary(q), seconds: g.tick / 60, best: null, medal: q.fromStages ? medal : 0, stage: g.stage, rival: q.rival, next: suggested(), up: L.rung > before, line: remark(q, won) });
+  screens.show('result', { mode: 'duel', won, players: summary(q), seconds: g.tick / 60, best: null, medal: q.fromStages ? medal : 0, stage: g.stage, rival: q.rival, next: suggested(), up: L.rung > before, prize, line: remark(q, won) });
 }
 
 async function solo({ index }) {
@@ -305,7 +330,7 @@ async function solo({ index }) {
   screens.hide();
   const plan = data.medals?.stages.find((s) => s.stage === index + 1), have = store.medals[index]?.medal || 0;
   const goal = plan?.ghosts.find((g) => g.medal === Math.min(3, have + 1)) || plan?.ghosts.at(-1), tape = goal && (await getJson(goal.file));
-  const q = await change(async () => new Run({ mode: 'stage', stage: index, seed: plan?.seed, keepSeed: true, players: [(g) => human(g)], looks: [YOU], names: ['You'], goal, plan,
+  const q = await change(async () => new Run({ mode: 'stage', stage: index, seed: plan?.seed, keepSeed: true, players: [(g) => human(g)], looks: [you()], names: ['You'], goal, plan,
     ghosts: tape && tape.rules === E.rulesId() ? [{ match: E.replayMatch(tape), look: { color: ['#c08a5a', '#b9bccb', '#f2c250'][goal.medal - 1], coat: 'cream' } }] : [] }).open());
   if (!q) return;
   q.finished = soloOver;
@@ -332,7 +357,7 @@ async function race({ index, join = false }) {
   const q = await change(async () => {
     const plan = data.medals?.stages.find((s) => s.stage === index + 1), seed = plan?.seed ?? 12345, all = await Promise.all(brains.slice(-6).map((b) => E.loadBrain(b.brain)));
     const lead = join ? null : all.at(-1), others = join ? all : all.slice(0, -1), name = (b) => (b.round < 2 ? 'untrained' : `round ${b.round.toLocaleString('en')}`);
-    return new Run({ mode: 'race', me: join ? 0 : -1, solo: true, stage: index, seed, keepSeed: true, players: [join ? (g) => human(g) : new E.BrainPlayer(lead)], looks: [join ? YOU : { ...YOU, label: name(lead) }], names: [join ? 'You' : 'The AI today'],
+    return new Run({ mode: 'race', me: join ? 0 : -1, solo: true, stage: index, seed, keepSeed: true, players: [join ? (g) => human(g) : new E.BrainPlayer(lead)], looks: [join ? you() : { ...YOU, label: name(lead) }], names: [join ? 'You' : 'The AI today'],
       ghosts: others.map((b, i) => ({ match: new E.Match(index, [new E.BrainPlayer(b)], seed), look: { color: colors[i], coat: 'cream', label: name(b) } })) }).open();
   });
   if (!q) return;
@@ -439,7 +464,7 @@ const act = (name, d = {}) => acts[name]?.(d);
 function openScreen(name) {
   if (name === 'theatre') return showTheatre();
   if (name === 'lab') return void (location.href = 'lab.html');
-  const d = { rivals: { rivals: data.rivals, rung: suggested().rung }, stages: { stages: E.STAGES, medals: store.medals, ghosts: data.medals }, race: { stages: E.STAGES.slice(0, 6), brains: data.evolution?.brains || [] }, pause: { mode: run?.mode } }[name] || {};
+  const d = { wardrobe: { rivals: data.rivals }, rivals: { rivals: data.rivals, rung: suggested().rung }, stages: { stages: E.STAGES, medals: store.medals, ghosts: data.medals }, race: { stages: E.STAGES.slice(0, 6), brains: data.evolution?.brains || [] }, pause: { mode: run?.mode } }[name] || {};
   screens.show(name, d);
 }
 function showMenu() {

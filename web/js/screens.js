@@ -2,7 +2,7 @@
 // Everything works with the mouse, with the arrow keys + Enter + Escape, and with a gamepad (which arrives as those keys).
 import { pic, portrait, scene } from '../assets/paper/drawings.js';
 import { KINDS, MEDALS, clock, fit, motion } from './hud.js';
-import { forget } from './store.js';
+import { PRIZES, forget } from './store.js';
 
 // h('div.a.b', { attributes }, children ...). Texts are never read as HTML.
 const h = (sel, ...rest) => {
@@ -112,7 +112,7 @@ export class Screens {
     const sign = h('img.sign', { src: 'assets/paper/sign.webp', alt: 'Hamster Heist', draggable: 'false' });
     return [h('.shade'), sign,
       h('button.play.btn.first', { type: 'button', 'data-id': 'play', onclick: () => this.act('duel', { rung: rival.rung }) }, portrait(rival), h('span', h('b', 'Play'), h('small', `against ${rival.name}`))),
-      h('nav', item('Rivals', 'rivals'), item('Lessons', 'stages'), item('Watch it learn', 'race'), item('Replays', 'theatre'), item('Training lab', 'lab'), item('How to play', 'help'), item('Settings', 'settings')),
+      h('nav', item('Rivals', 'rivals'), item('Lessons', 'stages'), item('Watch it learn', 'race'), item('Replays', 'theatre'), item('Wardrobe', 'wardrobe'), item('Training lab', 'lab'), item('How to play', 'help'), item('Settings', 'settings')),
       h('.paper.tonight', { '--turn': '1.6deg' }, tape('berry'), h('h2', 'Tonight'), h('p.hand', 'Fill your pantry before sunrise, and before the other hamster does.'), list([20, 5, 2]),
         h('p.hand.score', wins ? `${many(wins, 'win')} so far` : 'Eight rivals. All of them learnt this by themselves.'))];
   }
@@ -169,6 +169,18 @@ export class Screens {
       h('footer', btn(this.sure ? 'Really forget everything?' : 'Start over', () => { if (this.sure) { forget(); this.sure = false; this.act('settings'); this.act('back'); } else { this.sure = true; this.again(); } }, { cls: 'quiet', 'data-id': 'forget' }), btn('Done', () => this.act('back'), { cls: 'first', key: 'Esc' })))];
   }
 
+  wardrobe({ rivals }) {
+    const { look, won } = this.store, wearing = (o) => ('coat' in o ? look.coat === o.coat : look.wear === o.wear), put = (o) => { Object.assign(look, o); this.save(); this.act('dress'); this.again(); };
+    const thing = (o, text, from) => {
+      const r = from && rivals.find((q) => q.id === from), mine = !from || won.includes(from);
+      return h(`button.paper.card.thing${wearing(o) ? '.on' : ''}${mine ? '' : '.locked'}`, { type: 'button', '--turn': turn(text.length), 'data-id': JSON.stringify(o), 'aria-pressed': wearing(o), onclick: () => (mine ? put(o) : this.act('duel', { rung: r?.rung ?? 1 })) },
+        portrait(YOU({ ...look, ...o })), h('b', text), !mine && h('p.hand', `beat ${r?.name ?? 'them'} to win it`));
+    };
+    return [h('.shade.full'), this.head('Wardrobe', 'Beat a rival, and something of theirs is yours.'), h('.paper.mirror', { '--turn': '-1.4deg' }, tape('ginger'), h('.photo', portrait(YOU(look))), h('h2', 'You')),
+      h('.things', h('h2', 'Fur'), h('.row5', thing({ coat: 'ginger' }, 'Ginger'), thing({ coat: 'cream' }, 'Cream', 'crumb'), thing({ coat: 'slate' }, 'Slate', 'pip'), thing({ coat: 'cocoa' }, 'Cocoa', 'biscuit'), thing({ coat: 'soot' }, 'Midnight', 'foil')),
+        h('h2', 'Things to wear'), h('.row5', thing({ wear: null }, 'Nothing'), thing({ wear: 'patch_button' }, 'Eyepatch', 'button'), thing({ wear: 'hat_paper' }, 'Paper hat', 'captain'), thing({ wear: 'hat_beanie' }, 'Woolly hat', 'woolly'), thing({ wear: 'scarf_felt' }, 'Scarf', 'duchess'), thing({ wear: 'crown_foil' }, 'Crown', 'foil')))];
+  }
+
   help() {
     const how = [['list', 'Fill your list: seeds, berries and walnuts. The fuller pantry at sunrise wins, a full one wins at once.'], ['cheeks', 'Cheeks hold eight seeds. Full cheeks make you slow, so roll home in time.'], ['nutball', 'A walnut is too big to carry. Push it into your nest.'],
       ['dash', 'Dash into the other hamster and its cheeks pop open.'], ['raid', 'Whoever leads by a lot has an open nest. Go and help yourself.'], ['cat', 'The paw lands where you are heading. Brake, or turn away.']];
@@ -186,7 +198,7 @@ export class Screens {
   versus({ rival, stage }) {
     const side = (who, name, line, k) => h(`.paper.card.side${k}`, { '--turn': k ? '2deg' : '-2deg' }, tape(k ? 'bluebell' : 'ginger'), h('.photo', portrait(who)), h('h2.fit', name), h('p.hand', line));
     this.timer = setTimeout(() => this.start(), 3400);
-    return [h('.shade'), h('.pair', side({ id: 'you', coat: 'ginger' }, 'You', this.store.matches ? 'Small paws, big plans.' : 'First night out.', 0), h('b.vs', 'vs'), side(rival, rival.name, rival.line, 1)),
+    return [h('.shade'), h('.pair', side(YOU(this.store.look), 'You', this.store.matches ? 'Small paws, big plans.' : 'First night out.', 0), h('b.vs', 'vs'), side(rival, rival.name, rival.line, 1)),
       h('.paper.goal2', { '--turn': '-.6deg' }, h('h3', stage.title), list(stage.need), h('p.hand', `${clock(stage.seconds)} until sunrise`)), btn('Ready', () => this.start(), { cls: 'first', key: 'Enter' })];
   }
   start() { if (this.open !== 'versus') return; clearTimeout(this.timer); this.act('ready'); }
@@ -201,8 +213,10 @@ export class Screens {
       : h('.times', h('b.time2', won ? secs(seconds) : '–', h('small', won ? 'seconds' : 'not finished')), best > 0 && h('p.fine', won && seconds < best ? `new personal best (was ${secs(best)})` : `your best: ${secs(best)}`),
         ghosts && h('.medals', ghosts.map((g) => h(`span${won && seconds <= g.seconds + 0.02 ? '.got' : ''}`, pic('medal_' + MEDALS[g.medal]), h('small', `${secs(g.seconds)} s`)))));
     return [h('.shade.full.soft'), h(`.paper.sheet.report.${won ? 'good' : won === null ? 'even' : 'bad'}`, tape(won ? 'butter' : 'berry'), medal > 0 && (newMedal || mode === 'duel') && h('.prize', pic('medal_' + MEDALS[medal])), h('h1', title), line && h('p.hand.line2', line), middle,
-      d.up && next?.name && h('p.up', `One rung up! Next on the ladder: ${next.name}.`),
+      d.prize && h('p.up', portrait(YOU(this.store.look)), h('span', `New in your wardrobe: ${d.prize.name}!`)),
+      !d.prize && d.up && next?.name && h('p.up', `One rung up! Next on the ladder: ${next.name}.`),
       h('footer', btn(mode === 'duel' ? 'Rematch' : 'Again', go('again'), { cls: `first${won && next ? ' quiet' : ''}`, key: 'R' }), next && btn(next.name ? `Next: ${next.name}` : 'Next lesson', go('next'), { cls: won ? 'first' : 'quiet' }), mode !== 'race' && btn('Watch it', go('watch'), { cls: 'quiet' }), btn('Leave', go('leave'), { cls: 'quiet', key: 'Esc' })))];
   }
 }
+const YOU = (look) => ({ id: `you-${look.coat}-${look.wear || 'none'}`, coat: look.coat, wear: look.wear });
 const STAGE = ['First steps', 'Coaster hop', 'Snack run', 'Berry climb', 'Nutball', 'Cat nap', 'Cookie tin', 'The desk'];
