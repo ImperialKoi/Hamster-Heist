@@ -28,7 +28,7 @@ double now_seconds(void) {
 }
 
 void train_defaults(TrainCfg *c) {
-  *c = (TrainCfg){.threads = 4, .matches = 512, .horizon = 64, .epochs = 3, .minibatch = 8192, .save_every = 1000, .patience = 400000000,
+  *c = (TrainCfg){.threads = 4, .matches = 512, .horizon = 64, .epochs = 3, .minibatch = 8192, .save_every = 1000, .patience = 150000000,
                   .last_stage = STAGE_COUNT - 1, .lr = 3e-4f, .gamma = 0.997f, .lambda = 0.95f, .kl = 0.012f, .seed = 1};
   strcpy(c->dir, "runs/main");
 }
@@ -237,6 +237,8 @@ static void adam_job(int tid, void *arg) {
   adam_step(T.vf, T.w[0].gvf, T.m_vf, T.v_vf, a, b, &c, T.s.updates, T.clip_scale);
 }
 
+static const float ENTROPY[ACT_HEADS] = {0.006f, 0.003f, 0.003f};  // the least bonus for being unpredictable: direction, jump, dash
+
 static PpoStats learn(Rng *rng) {
   T.n_ids = 0;
   double sum = 0, sum2 = 0;
@@ -285,6 +287,14 @@ static PpoStats learn(Rng *rng) {
       break;
     }
     if (ep == T.c.epochs - 1 && kl < T.c.kl / 1.5) T.lr = fminf(T.lr * 1.05f, 1e-3f);
+  }
+  // Keep trying things. The first stages hardly need the jump and dash buttons; without this the AI forgets that they exist and gets
+  // stuck for hours where it does need them. The bonus for being unpredictable grows while a button is used less than the floor allows.
+  bool early = T.s.stage < 6;
+  const float floor_[ACT_HEADS] = {early ? 1.2f : 0.9f, early ? 0.12f : 0.05f, early ? 0.10f : 0.04f};
+  for (int h = 0; h < ACT_HEADS; h++) {
+    float e = (float)(total.entropy[h] / (total.n > 0 ? total.n : 1));
+    T.ppo.ent_coef[h] = fminf(fmaxf(T.ppo.ent_coef[h] * expf(0.2f * (1.0f - e / floor_[h])), ENTROPY[h]), 0.06f);
   }
   return total;
 }
@@ -526,7 +536,7 @@ static void report(const Tally *a, bool quiet) {
 int train(const TrainCfg *c) {
   T.c = *c;
   T.reward = (RewardCfg){.gamma = c->gamma, .list = 5.0f, .win = 2.5f, .fall = 0.15f};
-  T.ppo = (PpoCfg){.clip = 0.2f, .vf_coef = 0.5f, .ent_coef = {0.006f, 0.003f, 0.003f}};
+  T.ppo = (PpoCfg){.clip = 0.2f, .vf_coef = 0.5f, .ent_coef = {ENTROPY[0], ENTROPY[1], ENTROPY[2]}};
   for (char *q = T.c.dir + 1; *q; q++)
     if (*q == '/' || *q == '\\') {
       char keep = *q;
@@ -563,7 +573,7 @@ int train(const TrainCfg *c) {
     return 1;
   }
   if (!loaded) {
-    T.s = (Save){.magic = "HHSAVE2", .obs = OBS_N, .hidden1 = HIDDEN1, .hidden2 = HIDDEN2, .stage = c->first_stage, .lr = c->lr, .elo = 700.0f, .next_brain = 1000, .next_league = 0};
+    T.s = (Save){.magic = "HHSAVE2", .obs = OBS_N, .hidden1 = HIDDEN1, .hidden2 = HIDDEN2, .stage = c->first_stage, .lr = c->lr, .elo = 700.0f, .next_brain = 1000, .next_league = 0, .rules = rules_id()};
     nn_init_orthogonal(&PI, T.pi, 0.01f, c->seed);
     nn_init_orthogonal(&VF, T.vf, 1.0f, c->seed + 1);
     T.pi[PI.l[PI.n - 1].b + ACT.off[1] + 1] = -2.0f;  // start out jumping and dashing now and then, not all the time
@@ -626,7 +636,7 @@ int train(const TrainCfg *c) {
       T.s.next_brain = T.s.round + 1000 + T.s.round / 8;
     }
     make_plan(&rng);
-    if (t4 - tally.t > 15.0) {
+    if (t4 - tally.t > (T.s.seconds < 3600 ? 15.0 : 60.0)) {
       report(&tally, false);
       tally = (Tally){.t = now_seconds(), .decisions = T.s.decisions};
     }

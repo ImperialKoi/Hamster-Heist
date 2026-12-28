@@ -2,13 +2,13 @@
 
     python tests/test_client.py [runs/NAME]
 """
-import glob, json, os, sys, threading, functools, http.server
+import glob, json, os, sys, threading
 from browser import Browser, ROOT
 sys.path.insert(0, ROOT)
 import serve
 
 run = sys.argv[1] if len(sys.argv) > 1 else "runs/t1"
-srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(serve.Handler, directory=os.path.join(ROOT, "web")))
+srv = serve.server(0)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 bad = 0
 with Browser(400, 300) as b:

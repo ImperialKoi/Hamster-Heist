@@ -10,8 +10,8 @@
 static const char HELP[] =
     "hamster train [--run runs/main] [--threads 4] [--hours 0] [--save-every 1000] [--matches 256]\n"
     "    Trains, or goes on where the run in that folder stopped. Ctrl+C saves and stops.\n"
-    "hamster check\n"
-    "    Plays test matches and compares them with the ones recorded on the PC, bit for bit.\n";
+    "hamster check [--rules ID]\n"
+    "    Plays test matches and prints an id for the exact way this machine plays them. With --rules: is it the same as on the PC?\n";
 
 int main(int argc, char **argv) {
   setvbuf(stdout, 0, _IOLBF, 4096);
@@ -20,10 +20,12 @@ int main(int argc, char **argv) {
   brain_init();
   const char *what = argc > 1 ? argv[1] : "help";
   TrainCfg c;
+  unsigned long long expect = 0;
   train_defaults(&c);
   for (int i = 2; i + 1 < argc; i += 2) {
     const char *k = argv[i], *v = argv[i + 1];
     if (!strcmp(k, "--run")) snprintf(c.dir, sizeof c.dir, "%s", v);
+    else if (!strcmp(k, "--rules")) expect = strtoull(v, 0, 16);
     else if (!strcmp(k, "--threads")) c.threads = atoi(v);
     else if (!strcmp(k, "--hours")) c.hours = atof(v);
     else if (!strcmp(k, "--save-every")) c.save_every = atoll(v);
@@ -45,8 +47,9 @@ int main(int argc, char **argv) {
     return train(&c);
   }
   if (!strcmp(what, "check")) {
-    printf("rules %012llx\n", (unsigned long long)rules_id());
-    return 0;
+    unsigned long long id = (unsigned long long)rules_id();
+    printf("rules %012llx%s\n", id, !expect ? "" : id == expect ? "  same game as on the PC" : "  DIFFERENT from the PC: replays and AIs from there will not match");
+    return expect && id != expect;
   }
   fputs(HELP, stdout);
   return strcmp(what, "help") != 0;

@@ -1,12 +1,12 @@
 """What does a brain actually do? Plays matches in the browser engine and prints averages per match.
     python tests/habits.py runs/t1 [stage 1-8] [opponent: self or a bot] [matches]"""
-import base64, glob, json, os, sys, threading, functools, http.server
+import base64, glob, json, os, sys, threading
 from browser import Browser, ROOT
 sys.path.insert(0, ROOT)
 import serve
 run, stage, foe, n = sys.argv[1], int((sys.argv + [8] * 9)[2]), (sys.argv + ["self"] * 9)[3], int((sys.argv + [24] * 9)[4]) if len(sys.argv) > 4 else 24
 path = run if run.endswith(".brain") else sorted(glob.glob(os.path.join(ROOT, run, "brains", "*.brain")))[-1]
-srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(serve.Handler, directory=os.path.join(ROOT, "web")))
+srv = serve.server(0)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 with Browser(400, 300) as b:
     b.goto(f"http://127.0.0.1:{srv.server_port}/dev/engine.html"); b.wait("window.ready")

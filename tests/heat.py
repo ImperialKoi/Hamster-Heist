@@ -1,10 +1,10 @@
 """Does the AI play better when it picks its favourite move more often?  python tests/heat.py runs/t1 [matches]"""
-import base64, glob, os, sys, threading, functools, http.server
+import base64, glob, os, sys, threading
 from browser import Browser, ROOT
 sys.path.insert(0, ROOT)
 import serve
 path = sorted(glob.glob(os.path.join(ROOT, sys.argv[1], "brains", "*.brain")))[-1]
-srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(serve.Handler, directory=os.path.join(ROOT, "web")))
+srv = serve.server(0)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 n = int(sys.argv[2]) if len(sys.argv) > 2 else 60
 with Browser(400, 300) as b:

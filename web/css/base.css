@@ -1,0 +1,35 @@
+/* Shared by the game and the training lab: fonts, colours, paper, tape, buttons. See docs/STYLE.md. */
+@font-face { font-family: 'Baloo'; src: url('../fonts/Baloo2.ttf'); font-weight: 400 800; font-display: block; }
+@font-face { font-family: 'Hand'; src: url('../fonts/PatrickHand.ttf'); font-display: block; }
+
+:root {
+  --paper: #f6ebd3; --paper-dim: #e9d9b8; --paper-line: #cdbb97; --ink: #2b2a3a; --ink-soft: #6b6478; --night: #1b1e33;
+  --walnut: #8a5a3b; --ginger: #e08a3c; --ginger-deep: #a8571a; --bluebell: #5b7fc7; --bluebell-deep: #35549a;
+  --berry: #b8406a; --leaf: #7e9f5b; --leaf-deep: #55733a; --butter: #f2c250; --terracotta: #c4694a; --clay: #d9c3a0;
+  --head: 'Baloo', system-ui, sans-serif; --hand: 'Hand', 'Comic Sans MS', cursive;
+  --lift: 0 1px 1px #1a12081f, 0 3px 5px #1a12082e, 0 10px 22px #1a120847;           /* paper lying on the desk */
+  --tooth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .22 0 0 0 0 .1 0 0 0 .55 -.2'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23f)' opacity='.42'/%3E%3C/svg%3E");
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); font: 500 18px/1.35 var(--head); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { margin: 0; line-height: 1.05; font-weight: 800; letter-spacing: -.01em; }
+.hand { font-family: var(--hand); font-weight: 400; }
+
+/* An index card. Turn it a little with style="--turn: -1.2deg". */
+.paper { position: relative; color: var(--ink); background: var(--tooth), linear-gradient(168deg, #fbf2de, var(--paper) 45%, #eedfc0); border-radius: 5px 7px 4px 8px; box-shadow: inset 0 0 0 1px #fff6, inset 0 -1px 0 #0000001a, var(--lift); rotate: var(--turn, 0deg); }
+.paper.lined { background: var(--tooth), repeating-linear-gradient(transparent 0 31px, #7f9bd23d 31px 32px), linear-gradient(168deg, #fbf2de, var(--paper) 45%, #eedfc0); }
+/* A strip of washi tape: <i class="tape"></i> inside the card. */
+.tape { position: absolute; top: -12px; left: 50%; width: 92px; height: 25px; translate: -50%; rotate: -2deg; opacity: .88; background: var(--tooth), repeating-linear-gradient(115deg, #ffffff30 0 7px, transparent 7px 14px), var(--tape, var(--ginger)); box-shadow: 0 1px 2px #0003;
+  clip-path: polygon(0 0, 2% 12%, 0 25%, 2% 37%, 0 50%, 2% 62%, 0 75%, 2% 88%, 0 100%, 100% 100%, 98% 88%, 100% 75%, 98% 62%, 100% 50%, 98% 37%, 100% 25%, 98% 12%, 100% 0); }
+
+/* A painted wooden tile. class="btn", "btn quiet" (paper tag), --c changes the paint. */
+.btn { --c: var(--ginger); appearance: none; border: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: .5em; padding: .42em 1.15em .36em; font: 700 1.1em/1.2 var(--head); color: #fff8ea; text-decoration: none; text-shadow: 0 1px 0 #0003;
+  background: var(--tooth), linear-gradient(#ffffff2e, transparent 45%, #0000001a), var(--c); border-radius: 12px 14px 11px 15px; box-shadow: inset 0 1.5px 0 #ffffff66, inset 0 -3px 0 #0000002b, 0 3px 0 color-mix(in srgb, var(--c), #22150a 55%), 0 6px 12px #1a120852; transition: translate .12s, scale .12s, box-shadow .12s, filter .12s; }
+.btn:hover, .btn:focus-visible { translate: 0 -2px; filter: brightness(1.06); }
+.btn:active { translate: 0 3px; scale: 1.02 .96; box-shadow: inset 0 1.5px 0 #ffffff66, inset 0 -2px 0 #0000002b, 0 0 0 #0000, 0 2px 4px #1a120852; }
+.btn.quiet { --c: var(--paper); color: var(--ink); text-shadow: none; }
+:focus-visible { outline: 3px solid var(--butter); outline-offset: 3px; }
+
+/* A key on the keyboard, drawn as a wooden letter tile. */
+kbd { display: inline-block; min-width: 1.7em; padding: .12em .45em .08em; text-align: center; font: 700 .92em/1.3 var(--head); color: var(--ink); background: var(--tooth), linear-gradient(#fff6e2, #e8d2a8); border-radius: 6px; box-shadow: inset 0 1px 0 #fff, 0 2.5px 0 #a98a5c, 0 4px 6px #0003; }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01s !important; transition-duration: .01s !important; } }
