@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Training lab · Hamster Heist</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24'%3E%3Ccircle r='11' fill='%23e08a3c'/%3E%3Cpath d='M-3.5 -10.5Q-7 0 -3.5 10.5L3.5 10.5Q0 0 3.5 -10.5Z' fill='%23f6ebd3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/lab.css">
+<script type="module" src="js/lab.js"></script>
+
+<svg class="sprites" aria-hidden="true">
+  <defs>
+    <!-- Printed by hand: edges waver a little, the ink is slightly worn. -->
+    <filter id="print" x="-4%" y="-4%" width="108%" height="108%">
+      <feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="w"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".34" numOctaves="3" seed="9"/>
+      <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -13 10.1"/>
+      <feComposite in="w" operator="in"/>
+    </filter>
+    <path id="frame" d="M19 7.5H81Q92.5 7.5 92.5 19V81Q92.5 92.5 81 92.5H19Q7.5 92.5 7.5 81V19Q7.5 7.5 19 7.5Z" fill="none" stroke="#efe3c6" stroke-width="2.4"/>
+    <g id="raspberry"><circle r="9.6" fill="#93305a"/><g fill="#c8487a"><circle cx="-6.4" cy="-3.4" r="3.1"/><circle cx="0" cy="-4.4" r="3.1"/><circle cx="6.4" cy="-3.4" r="3.1"/><circle cx="-7.2" cy="2.4" r="2.9"/><circle cx="-3" cy="1.6" r="3.1"/><circle cx="3" cy="1.6" r="3.1"/><circle cx="7.2" cy="2.4" r="2.9"/><circle cx="-4.6" cy="6.8" r="2.7"/><circle cx="0" cy="7.6" r="2.8"/><circle cx="4.6" cy="6.8" r="2.7"/></g><path d="M0 -8Q-3 -5.5 -8.5 -6.5Q-6.5 -10 -2.2 -10.6Q-1 -14 2.5 -16L4.6 -14.5Q2 -12.5 1.8 -10.7Q6.5 -10.5 8.7 -6.5Q3 -5.5 0 -8Z" fill="#a9c47f"/></g>
+    <g id="walnut"><circle r="25" fill="#8a5228"/><path d="M-3 -24.8A25 25 0 0 0 -3 24.8Q-11 0 -3 -24.8ZM5 -24.5A25 25 0 0 1 5 24.5Q-2 0 5 -24.5Z" fill="#b87a42"/>
+      <g fill="none" stroke="#7a4722" stroke-width="2.6" stroke-linecap="round"><path d="M-10 -20q-8 5 -3 10t-6 9M-21 -8q5 2 3 8t3 10M-9 -4q3 6 -2 11t2 12M10 -19q7 4 3 10t5 9M22 -8q-6 3 -4 9t-5 10M8 0q5 5 1 10t3 10"/></g>
+      <path d="M1 -25Q-6.5 0 1 25" fill="none" stroke="#e9c792" stroke-width="7"/><path d="M1 -25Q-6.5 0 1 25" fill="none" stroke="#a06a38" stroke-width="1.6"/></g>
+    <g id="ginger-ball"><circle r="10" fill="#e08a3c"/><path d="M-3.2 -9.5Q-6.5 0 -3.2 9.5L3.2 9.5Q0 0 3.2 -9.5Z" fill="#f6ebd3"/></g>
+  </defs>
+
+  <symbol id="lesson-1" viewBox="0 0 100 100"><rect width="100" height="100" rx="15" fill="#6c8560"/><g filter="url(#print)"><use href="#frame"/>
+    <g stroke="#efe3c6" stroke-width="3" stroke-linecap="round"><path d="M17 41h10M14 52h12M18 63h9M17 80.5h52" fill="none"/></g>
+    <circle cx="57" cy="51" r="27" fill="#f6ebd3" fill-opacity=".3" stroke="#f6ebd3" stroke-width="2.8"/>
+    <ellipse cx="46" cy="70.5" rx="5" ry="2.6" fill="#dc8f86"/><ellipse cx="61" cy="71" rx="5" ry="2.6" fill="#dc8f86"/>
+    <circle cx="58" cy="37.5" r="5.6" fill="#c9742b"/><circle cx="58" cy="38" r="3" fill="#e9a39a"/>
+    <ellipse cx="52" cy="58" rx="17" ry="13" fill="#e08a3c"/><path d="M36 61q16 -5 33 0q-2 10 -17 10t-16 -10" fill="#f8efdc"/>
+    <circle cx="64.5" cy="49" r="12" fill="#e08a3c"/><ellipse cx="68.5" cy="53" rx="8.6" ry="7" fill="#f8efdc"/>
+    <circle cx="67" cy="46" r="2.4" fill="#2b2a3a"/><circle cx="76.3" cy="50.8" r="1.8" fill="#b8406a"/>
+    <path d="M40 37q6 -8 15 -9" fill="none" stroke="#fffaf0" stroke-width="3" stroke-linecap="round"/>
+    <path d="M78 81q4 -5 9 -1q-5 5 -9 1z" fill="#f2d79a"/></g></symbol>
+
+  <symbol id="lesson-2" viewBox="0 0 100 100"><rect width="100" height="100" rx="15" fill="#87698a"/><g filter="url(#print)"><use href="#frame"/>
+    <path d="M30 63Q50 5 73 49" fill="none" stroke="#efe3c6" stroke-width="3" stroke-linecap="round" stroke-dasharray=".1 7"/>
+    <ellipse cx="30" cy="77" rx="18" ry="7" fill="#6d4a3a"/><ellipse cx="30" cy="73" rx="18" ry="7" fill="#efe3c6"/><ellipse cx="30" cy="73" rx="12.5" ry="4.3" fill="none" stroke="#a2707f" stroke-width="1.7" stroke-dasharray="3 2.4"/>
+    <ellipse cx="72" cy="62" rx="17" ry="6.6" fill="#6d4a3a"/><ellipse cx="72" cy="58" rx="17" ry="6.6" fill="#9dbab0"/><ellipse cx="72" cy="58" rx="11.5" ry="4" fill="none" stroke="#4f6f68" stroke-width="1.7" stroke-dasharray="3 2.4"/>
+    <use href="#ginger-ball" transform="translate(51 29) rotate(24) scale(1.05)"/></g></symbol>
+
+  <symbol id="lesson-3" viewBox="0 0 100 100"><rect width="100" height="100" rx="15" fill="#54807c"/><g filter="url(#print)"><use href="#frame"/>
+    <circle cx="31" cy="29" r="9" fill="#c9742b"/><circle cx="69" cy="29" r="9" fill="#c9742b"/><circle cx="31.5" cy="30" r="5" fill="#e9a39a"/><circle cx="68.5" cy="30" r="5" fill="#e9a39a"/>
+    <ellipse cx="50" cy="49" rx="27" ry="25" fill="#e08a3c"/><path d="M46 25q4 -2 8 0q2 14 1 26h-10q-1 -12 1 -26z" fill="#f8efdc"/>
+    <ellipse cx="30" cy="62" rx="17" ry="15" fill="#f8efdc"/><ellipse cx="70" cy="62" rx="17" ry="15" fill="#f8efdc"/><ellipse cx="50" cy="61" rx="15" ry="13" fill="#f8efdc"/>
+    <circle cx="37.5" cy="45" r="4.2" fill="#2b2a3a"/><circle cx="62.5" cy="45" r="4.2" fill="#2b2a3a"/><circle cx="39" cy="43.5" r="1.3" fill="#fff"/><circle cx="64" cy="43.5" r="1.3" fill="#fff"/>
+    <ellipse cx="50" cy="54.5" rx="3.4" ry="2.5" fill="#b8406a"/><path d="M45.5 60.5q4.5 3.6 4.5 -1.5q0 5.1 4.5 1.5" fill="none" stroke="#2b2a3a" stroke-width="1.7" stroke-linecap="round"/>
+    <path d="M41 84q4 -5 9 -1q-5 5 -9 1zM53 86q4 -5 9 -1q-5 5 -9 1z" fill="#f2d79a"/></g></symbol>
+
+  <symbol id="lesson-4" viewBox="0 0 100 100"><rect width="100" height="100" rx="15" fill="#4d6090"/><g filter="url(#print)"><use href="#frame"/>
+    <rect x="19" y="70" width="60" height="14" rx="3" fill="#c4694a"/><path d="M28 70v14M70 70v14" stroke="#f0d2ae" stroke-width="2.2"/>
+    <rect x="25" y="56.5" width="50" height="12.5" rx="3" fill="#e0b04e"/><path d="M33 56.5v12.5M37 56.5v12.5" stroke="#8a5a3b" stroke-width="1.8"/>
+    <rect x="21" y="44" width="46" height="11.5" rx="3" fill="#8fae6d" transform="rotate(-3 44 50)"/><path d="M57 44v11" stroke="#efe3c6" stroke-width="2.2"/>
+    <use href="#raspberry" transform="translate(43 33) scale(1.12)"/>
+    <path d="M85 78Q87 61 78 54Q80 40 64 34" fill="none" stroke="#efe3c6" stroke-width="3" stroke-linecap="round" stroke-dasharray=".1 7"/></g></symbol>
+
+  <symbol id="lesson-5" viewBox="0 0 100 100"><rect width="100" height="100" rx="15" fill="#bb9550"/><g filter="url(#print)"><use href="#frame"/>
+    <use href="#walnut" transform="translate(60 48)"/>
+    <use href="#ginger-ball" transform="translate(24 63) rotate(-20) scale(.95)"/><path d="M18 81.5h64" stroke="#efe3c6" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M15 41l6 5M25 35l3 7M13 52l5 1" stroke="#f8efdc" stroke-width="2.8" stroke-linecap="round"/></g></symbol>
+
+  <symbol id="lesson-6" viewBox="0 0 100 100"><clipPath id="c6"><rect width="100" height="100" rx="15"/></clipPath><rect width="100" height="100" rx="15" fill="#a65f56"/><g filter="url(#print)" clip-path="url(#c6)"><use href="#frame"/>
+    <path d="M94 -4L66 36" stroke="#2f2b3d" stroke-width="31" stroke-linecap="round"/><ellipse cx="58" cy="44" rx="22" ry="18" fill="#2f2b3d"/>
+    <circle cx="38" cy="50" r="8.5" fill="#2f2b3d"/><circle cx="47.5" cy="60" r="8.8" fill="#2f2b3d"/><circle cx="60" cy="63" r="8.8" fill="#2f2b3d"/><circle cx="72" cy="58" r="8.3" fill="#2f2b3d"/>
+    <path d="M33 58l-3 7l7 -4zM43 68l-1 7l6 -5zM58 72l2 7l5 -6zM73 66l5 5l1 -8z" fill="#f8efdc"/>
+    <path d="M49 42q3 -9 11 -8q10 1 10 9q-1 6 -8 5q-3 0 -5 1q-8 1 -8 -7z" fill="#d6788c"/><ellipse cx="39" cy="50.5" rx="3.7" ry="4.3" fill="#d6788c"/><ellipse cx="48.5" cy="59.5" rx="3.9" ry="4.3" fill="#d6788c"/><ellipse cx="60.5" cy="61.5" rx="3.9" ry="4.2" fill="#d6788c"/><ellipse cx="71" cy="56" rx="3.5" ry="4" fill="#d6788c"/>
+    <use href="#ginger-ball" transform="translate(23 79) rotate(-30) scale(.85)"/><path d="M36 82h7M35 87h12" stroke="#f8efdc" stroke-width="2.6" stroke-linecap="round"/></g></symbol>
+
+  <symbol id="lesson-7" viewBox="0 0 100 100"><rect width="100" height="100" rx="15" fill="#74688f"/><g filter="url(#print)"><use href="#frame"/>
+    <path d="M50 14L55 33L68 22L61 42L50 60L39 42L32 22L45 33Z" fill="#f2c250"/><path d="M50 88L54 72L64 78L58 62H42L36 78L46 72Z" fill="#f2c250"/>
+    <use href="#ginger-ball" transform="translate(31 53) rotate(18) scale(1.8)"/><circle cx="69" cy="53" r="18" fill="#5b7fc7"/>
+    <path d="M69 41L72.5 49L81 49.8L74.6 55.4L76.5 63.8L69 59.4L61.5 63.8L63.4 55.4L57 49.8L65.5 49Z" fill="#f6ebd3"/></g></symbol>
+
+  <symbol id="lesson-8" viewBox="0 0 100 100"><rect width="100" height="100" rx="15" fill="#363c68"/><g filter="url(#print)"><use href="#frame"/>
+    <path d="M83 33A12 12 0 1 1 72 15A9.5 9.5 0 0 0 83 33Z" fill="#f2c250"/><path d="M80 52l1.4 3.6l3.6 1.4l-3.6 1.4l-1.4 3.6l-1.4 -3.6l-3.6 -1.4l3.6 -1.4zM17 20l1.2 3l3 1.2l-3 1.2l-1.2 3l-1.2 -3l-3 -1.2l3 -1.2z" fill="#f6ebd3"/>
+    <g transform="rotate(-6 42 54)"><rect x="20" y="24" width="46" height="60" rx="2.5" fill="#f6ebd3"/><rect x="34" y="19" width="18" height="8.5" fill="#e08a3c"/><path d="M27 35h24" stroke="#2b2a3a" stroke-width="3" stroke-linecap="round"/>
+      <path d="M26 47q4 -5 9 -1q-5 5 -9 1z" fill="#d6a243"/><use href="#raspberry" transform="translate(30.5 60) scale(.5)"/><use href="#walnut" transform="translate(30.5 73.5) scale(.2)"/>
+      <path d="M39 46.5h9M39 60h9M39 73h9" stroke="#6b6478" stroke-width="2.2" stroke-linecap="round"/><path d="M52 46l3 3.5l6 -8M52 59l3 3.5l6 -8M52 72l3 3.5l6 -8" fill="none" stroke="#55733a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g></g></symbol>
+  <!-- Drawn with a pen: ticks for the health check, a doodle for each kind of moment. -->
+  <symbol id="good" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13.5Q7 15.5 9.5 20Q13 9.5 21 3.5" stroke="#55733a" stroke-width="3.4"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3Q17 12 22 20.5Q12 22 2 20.5Q7.5 12 12 3Z" fill="#f2c250" stroke="#2b2a3a" stroke-width="2"/><path d="M12 9v5.5M12 17.6v.1" stroke="#2b2a3a" stroke-width="2.6"/></symbol>
+  <symbol id="bad" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5Q12 11 19.5 19.5M19 4.5Q12 12 4.5 20" stroke="#b8406a" stroke-width="3.6"/></symbol>
+  <symbol id="fastest" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#2b2a3a" stroke-width="1.9"><circle cx="12" cy="13.5" r="8.2" fill="#fff8e6"/><path d="M12 5.3V2.5M9.5 2.3h5M18.4 7.3l1.7 -1.7"/></g><path d="M12 13.5L15.5 9.5" stroke="#b8406a" stroke-width="2.2"/><circle cx="12" cy="13.5" r="1.1" fill="#2b2a3a"/></symbol>
+  <symbol id="comeback" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6Q6 20.5 11.5 18.5Q16 17 19.5 6" stroke="#2b2a3a" stroke-width="2.3"/><path d="M14.8 8.7L20 4.5L21.8 10.8" stroke="#2b2a3a" stroke-width="2.3"/><circle cx="2.8" cy="5.5" r="1.9" fill="#c96f1f"/></symbol>
+  <symbol id="thriller" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15L6.5 6L11 17.5L15.5 6L20 15.5" stroke="#c96f1f" stroke-width="2.4"/><path d="M2 9.5L6.5 18L11 7L15.5 18L20.5 8.5" stroke="#35549a" stroke-width="2.4"/></symbol>
+  <symbol id="round" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#2b2a3a" stroke-width="1.9"><path d="M4 21V3.5"/><path d="M4 4Q9 1.8 12.5 4.2T20.5 4V13Q16.5 15.3 12.5 13.2T4 13.2Z" fill="#efe3c6"/></g></symbol>
+</svg>
+
+<main class="book" id="book">
+  <header>
+    <div class="title"><h1>Training lab</h1><p class="hand">Notes on a hamster that is learning to rob a pantry</p></div>
+    <a class="btn quiet" href="index.html">Back to the game</a>
+  </header>
+
+  <section id="empty" class="blank" hidden>
+    <h2>Nothing to write down yet</h2>
+    <p class="hand">No training has been started here. As soon as one runs, this page fills itself: leave it open and put the kettle on.</p>
+    <p>The README says how to start one, on this computer or on the Raspberry Pi.</p>
+  </section>
+
+  <div id="notes" hidden>
+    <section id="now" class="paper" style="--turn: -.35deg" aria-label="Is it running?">
+      <nav id="runs" aria-label="Training runs"></nav><i class="tape"></i>
+      <svg id="wheel" viewBox="0 0 160 150" aria-hidden="true">
+        <g fill="none" stroke="#2b2a3a" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M80 68L50 139M80 68L110 139" stroke="#8a5a3b" stroke-width="7"/><path d="M80 68L50 139M80 68L110 139" stroke-width="1.6" transform="translate(-3.5 0)" opacity=".35"/>
+          <circle cx="80" cy="68" r="57" fill="#fff8e6" fill-opacity=".75" stroke-width="4.5"/>
+          <g class="spin"><circle cx="80" cy="68" r="50" stroke-width="1.8"/><path d="M130.0 68.0L137.0 68.0M127.6 83.5L134.2 85.6M120.5 97.4L126.1 101.5M109.4 108.5L113.5 114.1M95.5 115.6L97.6 122.2M80.0 118.0L80.0 125.0M64.5 115.6L62.4 122.2M50.6 108.5L46.5 114.1M39.5 97.4L33.9 101.5M32.4 83.5L25.8 85.6M30.0 68.0L23.0 68.0M32.4 52.5L25.8 50.4M39.5 38.6L33.9 34.5M50.6 27.5L46.5 21.9M64.5 20.4L62.4 13.8M80.0 18.0L80.0 11.0M95.5 20.4L97.6 13.8M109.4 27.5L113.5 21.9M120.5 38.6L126.1 34.5M127.6 52.5L134.2 50.4" stroke-width="2.4"/><path d="M80 18V118M36.7 43L123.3 93M36.7 93L123.3 43" stroke-width="1.5" opacity=".28"/></g>
+          <path d="M36 141Q80 137 124 141" stroke="#8a5a3b" stroke-width="7"/>
+        </g>
+        <g class="runner" transform="translate(78 91)" stroke="#2b2a3a" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+          <g class="leg b" style="transform-origin:-13px 6px"><path d="M-13 8Q-14 17 -13 20.5h6" fill="none" stroke-width="10.5"/><path d="M-13 8Q-14 17 -13 20.5h6" fill="none" stroke="#c47d75" stroke-width="6.2"/></g><g class="leg a" style="transform-origin:15px 6px"><path d="M15 8Q14 17 15 20.5h6" fill="none" stroke-width="10.5"/><path d="M15 8Q14 17 15 20.5h6" fill="none" stroke="#c47d75" stroke-width="6.2"/></g><g class="leg a" style="transform-origin:-19px 6px"><path d="M-19 8Q-20 17 -19 20.5h6" fill="none" stroke-width="10.5"/><path d="M-19 8Q-20 17 -19 20.5h6" fill="none" stroke="#e9a39a" stroke-width="6.2"/></g><g class="leg b" style="transform-origin:8px 6px"><path d="M8 8Q7 17 8 20.5h6" fill="none" stroke-width="10.5"/><path d="M8 8Q7 17 8 20.5h6" fill="none" stroke="#e9a39a" stroke-width="6.2"/></g><circle cx="-33" cy="-1" r="4" fill="#dc8f86"/>
+          <path d="M-31 5C-35 -14 -14 -25 6 -21C20 -18 30 -8 29 4C28 13 16 16 0 16C-17 17 -29 15 -31 5Z" fill="#e08a3c"/>
+          <path d="M-29.5 8C-16 2 4 8 28 5C25 13.5 14 15 0 15C-15 16 -26 14.5 -29.5 8Z" fill="#f8efdc" stroke="none"/>
+          <circle cx="13" cy="-23" r="7" fill="#e08a3c"/><circle cx="13.5" cy="-22.5" r="3.6" fill="#e9a39a" stroke="none"/>
+          <circle cx="24" cy="-9" r="15.5" fill="#e08a3c"/><path d="M39 -6C39 2 32 7 24 6C16 5 14 -1 18 -5C22 -9 38 -14 39 -6Z" fill="#f8efdc" stroke="none"/><path d="M39.5 -9A15.5 15.5 0 0 1 14 3" fill="none"/>
+          <circle cx="28.5" cy="-13" r="2.9" fill="#2b2a3a" stroke="none"/><circle cx="29.5" cy="-14.2" r="1" fill="#fff" stroke="none"/><circle cx="40" cy="-7.5" r="2.3" fill="#b8406a" stroke="none"/><path d="M32 -1q3 2 5.5 0" fill="none" stroke-width="1.5"/>
+        </g>
+        <g class="sleeper" stroke="#2b2a3a" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M42 106C40 84 62 74 84 76C106 78 120 90 118 106C117 114 104 117 80 117C56 117 43 115 42 106Z" fill="#e08a3c"/>
+          <path d="M44 109C60 103 92 104 117 108C114 115 102 116 80 116C58 116 47 115 44 109Z" fill="#f8efdc" stroke="none"/>
+          <circle cx="87" cy="81" r="6.5" fill="#e08a3c"/><circle cx="87.5" cy="81.5" r="3.2" fill="#e9a39a" stroke="none"/>
+          <path d="M84 104C82 90 96 84 107 88C117 92 121 102 117 109C113 115 88 116 84 104Z" fill="#e08a3c"/><path d="M88 107C89 99 100 97 108 99C116 101 119 105 116 109.5C111 115 92 115 88 107Z" fill="#f8efdc" stroke="none"/>
+          <path d="M98 97.5q4 3.5 8 0" fill="none" stroke-width="2.4"/><circle cx="118" cy="102.5" r="2.3" fill="#b8406a" stroke="none"/><path d="M96 115h9M66 116h8" stroke="#dc8f86" stroke-width="4.5"/>
+          <g class="zzz" fill="none" stroke-width="2.4"><path d="M106 70h8l-8 9h8M119 54h10l-10 11h10M134 34h12l-12 13h12"/></g>
+        </g>
+      </svg>
+      <div class="state"><strong class="stamp" id="stamp"></strong><p class="hand" id="since"></p></div>
+      <dl id="facts"></dl>
+      <ul id="health"></ul>
+    </section>
+
+    <section id="school">
+      <div class="qa"><h2>What is it learning?</h2><p class="answer" id="school-answer"></p></div>
+      <ol id="path"></ol>
+      <p class="key"><span><i class="tick"></i>still knows it</span><span><i class="again"></i>forgot some of it, so it is practising that again</span><span><i class="need"></i>good enough to move on</span><span>Pick a lesson to read more about it.</span></p>
+    </section>
+
+    <section id="strength">
+      <div class="qa"><h2>Is it getting stronger?</h2><p class="answer" id="strength-answer"></p></div>
+      <p class="how">Strength works like a chess rating: beating a strong rival earns points, losing costs some, and 200 points more means winning about 3 matches out of 4.</p>
+      <div class="controls"><span id="stretch" role="group" aria-label="Which stretch of the training"></span><span id="axis" role="group" aria-label="What the line is drawn against"></span></div>
+      <div class="sheet"><i class="tape"></i><i class="tape"></i><div id="strength-graph"></div>
+        <p class="key"><span><i class="line blue"></i>strength</span><span><i class="band blue"></i>highest and lowest in between</span><span><i class="dot"></i>saved snapshot</span><span><i class="dash"></i>scripted bots, for comparison</span><span class="drag">Drag across the paper to zoom in, double-click to go back.</span></p>
+      </div>
+      <details class="numbers"><summary>The numbers</summary><div class="scroll"></div></details>
+    </section>
+
+    <section id="skills">
+      <div class="qa"><h2>How did each lesson go?</h2><p class="answer" id="skills-answer"></p></div>
+      <p class="how">Each line shows how many of its last 400 tries worked. Look for the moment it shoots up: that is when it got the trick.</p>
+      <ol id="curves"></ol>
+      <details class="numbers"><summary>The numbers</summary><div class="scroll"></div></details>
+    </section>
+
+    <section id="moments">
+      <div class="qa"><h2>What were the best moments?</h2><p class="answer" id="moments-answer"></p></div>
+      <ol id="records"></ol>
+      <div class="controls"><span id="kinds" role="group" aria-label="Kind of moment"></span><span id="lessons" role="group" aria-label="Lesson"></span></div>
+      <ol id="list" class="paper lined"></ol>
+      <p id="pages" class="controls"></p>
+    </section>
+
+    <details id="inside">
+      <summary><h2>What goes on inside its head?</h2><span class="hand">for the curious</span></summary>
+      <p class="how">The trainer's own gauges, over the same stretch of the training as the strength graph above. The thin upright lines mark the start of a lesson.</p>
+      <div id="gauges"></div>
+      <details class="numbers"><summary>The numbers</summary><div class="scroll"></div></details>
+    </details>
+
+    <footer id="foot" class="hand"></footer>
+  </div>
+</main>
+<div id="tip" class="paper" role="status" hidden></div>
+</html>

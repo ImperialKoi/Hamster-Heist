@@ -1,0 +1,124 @@
+{
+ "stages": [
+  {
+   "stage": 1,
+   "seed": 105,
+   "ghosts": [
+    {
+     "medal": 1,
+     "round": 10526,
+     "seconds": 23.75,
+     "file": "replays/stage1-bronze.json"
+    },
+    {
+     "medal": 2,
+     "round": 10526,
+     "seconds": 20.33,
+     "file": "replays/stage1-silver.json"
+    },
+    {
+     "medal": 3,
+     "round": 115639,
+     "seconds": 15.68,
+     "file": "replays/stage1-gold.json"
+    }
+   ]
+  },
+  {
+   "stage": 2,
+   "seed": 101,
+   "ghosts": [
+    {
+     "medal": 1,
+     "round": 115639,
+     "seconds": 37.63,
+     "file": "replays/stage2-bronze.json"
+    },
+    {
+     "medal": 2,
+     "round": 115639,
+     "seconds": 37.63,
+     "file": "replays/stage2-silver.json"
+    },
+    {
+     "medal": 3,
+     "round": 115639,
+     "seconds": 33.17,
+     "file": "replays/stage2-gold.json"
+    }
+   ]
+  },
+  {
+   "stage": 3,
+   "seed": 105,
+   "ghosts": [
+    {
+     "medal": 1,
+     "round": 21934,
+     "seconds": 46.28,
+     "file": "replays/stage3-bronze.json"
+    },
+    {
+     "medal": 2,
+     "round": 21934,
+     "seconds": 46.28,
+     "file": "replays/stage3-silver.json"
+    },
+    {
+     "medal": 3,
+     "round": 115639,
+     "seconds": 28.53,
+     "file": "replays/stage3-gold.json"
+    }
+   ]
+  },
+  {
+   "stage": 5,
+   "seed": 101,
+   "ghosts": [
+    {
+     "medal": 1,
+     "round": 89673,
+     "seconds": 42.85,
+     "file": "replays/stage5-bronze.json"
+    },
+    {
+     "medal": 2,
+     "round": 89673,
+     "seconds": 36.6,
+     "file": "replays/stage5-silver.json"
+    },
+    {
+     "medal": 3,
+     "round": 115639,
+     "seconds": 26.88,
+     "file": "replays/stage5-gold.json"
+    }
+   ]
+  },
+  {
+   "stage": 6,
+   "seed": 104,
+   "ghosts": [
+    {
+     "medal": 1,
+     "round": 115639,
+     "seconds": 48.27,
+     "file": "replays/stage6-bronze.json"
+    },
+    {
+     "medal": 2,
+     "round": 115639,
+     "seconds": 48.27,
+     "file": "replays/stage6-silver.json"
+    },
+    {
+     "medal": 3,
+     "round": 115639,
+     "seconds": 43.08,
+     "file": "replays/stage6-gold.json"
+    }
+   ]
+  }
+ ]
+}

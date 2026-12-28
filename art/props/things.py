@@ -1,10 +1,16 @@
 """Small and middle-sized things standing around on the desk: obstacles and stepping stones."""
+import shapes
 from mats import *
 from shapes import *
 from shapes import _apply
 
 
 # ------------------------------------------------------------------------------------------------- helpers of this file
+def lathe(profile, round=0.06, **k):
+    """shapes.lathe with fewer steps in its rounded corners: these things are small and there are many of them."""
+    return shapes.lathe(fillet(profile, round, 2), round=0, **k)
+
+
 def reopen(m):
     """A Graph around a finished material, to add something to it."""
     g = Graph.__new__(Graph)
@@ -71,10 +77,11 @@ def around_x(profile, z, mat, steps=40, wobble=0.0, seed=0, round=0.03):
 def soft_box(size, r=0.08, at=(0, 0, 0), mat=None, edge=3, mid=4, wobble=0.0, seed=0):
     """Box with rounded edges and an even skin."""
     h = np.array(size, float) / 2
+    mid = mid if isinstance(mid, tuple) else (mid,) * 3
     lines = []
-    for a in h:                                                    # rows closer together where it bends
+    for a, m in zip(h, mid):                                                    # rows closer together where it bends
         bend = r * np.tan(np.linspace(0, np.pi / 4, edge + 1))
-        lines.append(np.concatenate([-(a - r) - bend[::-1], np.linspace(-a + r, a - r, mid + 1)[1:-1], a - r + bend]))
+        lines.append(np.concatenate([-(a - r) - bend[::-1], np.linspace(-a + r, a - r, m + 1)[1:-1], a - r + bend]))
     bm, seen = bmesh.new(), {}
 
     def vert(p):
@@ -131,6 +138,34 @@ def dent(o, at, radius, depth, direction):
     return o
 
 
+def prune(o, hidden):
+    """Drops faces nobody can see, so that they do not eat texture. hidden(centre, normal, corners) -> bool"""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if hidden(f.calc_center_median(), f.normal, [v.co for v in f.verts])], context="FACES")
+    bm.to_mesh(o.data)
+    bm.free()
+    return o
+
+
+def melt(objs, mat, voxel=0.032, smooth=6, faces=3600):
+    """Fuses parts into one soft skin."""
+    bpy.context.view_layer.update()
+    bm = bmesh.new()
+    for o in objs:
+        bm.from_mesh(o.data)
+        bpy.data.objects.remove(o)
+    o = from_bmesh(bm, "melted")
+    modifier(o, "REMESH", mode="VOXEL", voxel_size=voxel)
+    modifier(o, "SMOOTH", factor=0.5, iterations=smooth)
+    bake_modifiers(o)
+    n = sum(len(p.vertices) - 2 for p in o.data.polygons)
+    if n > faces:
+        modifier(o, "DECIMATE", ratio=faces / n)
+        bake_modifiers(o)
+    return _apply(o, mat)
+
+
 def upright(outline, depth, at, mat, turn=0, round=0.03, corner=0.0):
     """prism() standing up: the outline is (x, z), the front looks to -y and lies at `at`; turn rotates it round z first."""
     o = prism(outline, depth, (0, depth, 0), mat, round, corner, (90, 0, 0))
@@ -141,11 +176,11 @@ def upright(outline, depth, at, mat, turn=0, round=0.03, corner=0.0):
 @prop("candle")
 def candle():
     # A squat night-light in a pressed tin cup.
-    w = wax("#cf9f94", rough=0.45, edge="#ecd0c0")
+    w = wax("#cf9f94", rough=0.45, edge="#ecd0c0", edge_amount=0.22)
     tin = metal("#a99f94", 0.42)
     body = lathe([(0, 0.80), (0.10, 0.805), (0.32, 0.845, 0.1), (1.14, 0.85, 0.05), (1.235, 0.80, 0.09), (1.235, 0.30, 0.02), (0, 0.30)], mat=w, steps=72, round=0.05, wobble=0.010, seed=5)
-    cup = lathe([(1.20, 0.34), (1.21, 0.52, 0.03), (1.31, 0.535, 0.03), (1.315, 0.455, 0.03), (1.265, 0.44, 0.02), (1.255, 0.13, 0.03), (1.285, 0.10, 0.03), (1.285, 0.0, 0.03), (0, 0)], mat=tin, steps=80, round=0.03, wobble=0.006, seed=2)
-    out = [body, cup]
+    cup = lathe([(1.20, 0.34), (1.21, 0.52, 0.03), (1.31, 0.535, 0.03), (1.315, 0.455, 0.03), (1.265, 0.44, 0.02), (1.255, 0.13, 0.03), (1.285, 0.10, 0.03), (1.285, 0.0, 0.03), (0, 0)], mat=tin, steps=64, round=0.03, wobble=0.006, seed=2)
+    wax_, out = [body], [cup]
     n = 34
     for k in range(n):                                             # embossed dots
         a = 360 * k / n
@@ -158,9 +193,10 @@ def candle():
     # one drip: runs over the shoulder and the rim, and ends in a fat drop
     t = math.radians(322)
     path = [(1.00, 0.70), (1.10, 0.755), (1.175, 0.755), (1.215, 0.69), (1.235, 0.60), (1.275, 0.52), (1.292, 0.42), (1.285, 0.31), (1.280, 0.22), (1.275, 0.165)]
-    out.append(tube([(r * math.cos(t + s), r * math.sin(t + s), z) for (r, z), s in zip(path, (0, 0, 0, 0, 0.005, 0.015, 0.02, 0.02, 0.02, 0.02))], 0.10, mat=w, sides=20, radii=[1.5, 1.45, 1.25, 1.0, 0.85, 0.80, 0.90, 1.20, 1.05, 0.45], steps=6))
+    wax_.append(tube([(r * math.cos(t + s), r * math.sin(t + s), z) for (r, z), s in zip(path, (0, 0, 0, 0, 0.005, 0.015, 0.02, 0.02, 0.02, 0.02))], 0.10, mat=w, sides=20, radii=[1.5, 1.45, 1.25, 1.0, 0.85, 0.80, 0.90, 1.20, 1.05, 0.45], steps=6))
     t = math.radians(341)                                          # and a small one that froze on the way
-    out.append(tube([(r * math.cos(t), r * math.sin(t), z) for r, z in ((1.05, 0.72), (1.17, 0.76), (1.225, 0.68), (1.235, 0.60), (1.225, 0.55))], 0.085, mat=w, sides=16, radii=[1.3, 1.1, 0.95, 0.95, 0.5], steps=5))
+    wax_.append(tube([(r * math.cos(t), r * math.sin(t), z) for r, z in ((1.05, 0.72), (1.17, 0.76), (1.225, 0.68), (1.235, 0.60), (1.225, 0.55))], 0.085, mat=w, sides=16, radii=[1.3, 1.1, 0.95, 0.95, 0.5], steps=5))
+    out.append(prune(melt(wax_, w), lambda c, n, v: n.z < -0.9 and c.z < 0.4 and math.hypot(c.x, c.y) < 1.2))
     soot = recolor(felt("#5b4a48", edge_amount=0.2), lambda g, c: g.mix(c, "#231f28", g.step(g.axes()[2], 0.86, 0.96)))
     out.append(tube([(0, 0, 0.74), (0.005, 0, 0.86), (0.035, -0.01, 0.95), (0.12, -0.03, 0.985)], 0.048, mat=soot, sides=12, radii=[1, 1, 1.02, 0.85]))
     label = around(paper("#e9dcc0"), "things_candle.png", at=0.287, size=0.30, repeat=2 * math.pi * 1.28 / 0.78)
@@ -173,10 +209,10 @@ def candle():
 def tea_tin():
     blue, brass = "#4e5b76", metal("#b98f4c", 0.36)
     side = enamel(blue, chips=0.6)
-    out = [lathe([(1.0, 0.70), (1.235, 0.70), (1.235, 0.05, 0.03), (0, 0.03)], mat=side, steps=80, round=0.03)]
+    out = [lathe([(1.0, 0.70), (1.235, 0.70), (1.235, 0.05, 0.03), (0, 0.03)], mat=side, steps=64, round=0.03)]
     band = around(paper("#e6d8b8", rough=0.7), "things_tea_band.png", at=0.375, size=0.50, repeat=2)
-    out.append(lathe([(1.22, 0.622), (1.258, 0.622, 0.01), (1.258, 0.128, 0.01), (1.22, 0.128)], mat=band, steps=80, round=0.01))
-    out.append(lathe([(1.20, 0.105), (1.29, 0.105, 0.04), (1.29, 0.0, 0.04), (1.1, 0.0)], mat=brass, steps=80, round=0.04))
+    out.append(lathe([(1.22, 0.622), (1.258, 0.622, 0.01), (1.258, 0.128, 0.01), (1.22, 0.128)], mat=band, steps=64, round=0.01))
+    out.append(lathe([(1.20, 0.105), (1.29, 0.105, 0.04), (1.29, 0.0, 0.04), (1.1, 0.0)], mat=brass, steps=64, round=0.04))
     lid = lathe([(0, 0.985), (1.10, 0.985, 0.03), (1.13, 1.005, 0.03), (1.23, 1.005, 0.05), (1.285, 0.95, 0.05), (1.285, 0.735, 0.02), (1.20, 0.735)], steps=96, round=0.05,
                 mat=enamel(blue, chips=0.7, decal=Decal("things_tea_lid.png", (0, 0), (2.26, 2.26))))
     bm = bmesh.new()                                               # more rings on the flat top, so that it can take a dent
@@ -188,7 +224,7 @@ def tea_tin():
     dent(lid, (0.92, -0.92, 0.96), 0.52, 0.075, (-0.7, 0.7, -0.35))
     dent(lid, (-0.62, 0.55, 0.985), 0.50, 0.035, (0, 0, -1))
     out.append(lid)
-    out.append(lathe([(1.20, 0.765), (1.31, 0.765, 0.04), (1.31, 0.675, 0.04), (1.20, 0.675)], mat=brass, steps=80, round=0.04))
+    out.append(lathe([(1.20, 0.765), (1.31, 0.765, 0.04), (1.31, 0.675, 0.04), (1.20, 0.675)], mat=brass, steps=64, round=0.04))
     return out
 
 
@@ -211,8 +247,11 @@ def wooden_box():
         return right + [(-x, z) for x, z in right[::-1]]
     out = [upright(comb(W, 0), t, (0, -D / 2, 0), front, 0, 0.022), upright(comb(W, 0), t, (0, D / 2, 0), front, 180, 0.022),
            upright(comb(D, 1), t, (W / 2 + 0.006, 0, 0), side, 90, 0.022), upright(comb(D, 1), t, (-W / 2 - 0.006, 0, 0), side, -90, 0.022)]
-    out.append(box((W - 0.16, D - 0.16, 0.60), (0, 0, 0.375), wood("#4a3029", along="x"), 0.02))        # what shows in the seam
+    for o in out:
+        prune(o, lambda c, n, v: abs(c.x) < W / 2 - t + 0.01 and abs(c.y) < D / 2 - t + 0.01)
+    out.append(prune(box((W - 0.16, D - 0.16, 0.16), (0, 0, 0.64), wood("#4a3029", along="x"), 0.02), lambda c, n, v: abs(n.z) > 0.9))    # what shows in the seam
     out.append(soft_box((3.22, 2.82, 0.225), 0.085, (0, 0, 0.7875), lid_, edge=5, mid=8, wobble=0.008, seed=3))
+    prune(out[-1], lambda c, n, v: n.z < -0.9)
     brass = metal("#b98f4c", 0.36)
     y = -D / 2
     plate = [(-0.27, 0.86), (-0.27, 0.66, 0.08), (-0.17, 0.33, 0.12), (0, 0.27, 0.10), (0.17, 0.33, 0.12), (0.27, 0.66, 0.08), (0.27, 0.86)]
@@ -234,15 +273,16 @@ def block():
     s, q = 1.5, 1.14
     pics = [Decal("things_block_%s.png" % n, (0, c), (q, q), a, d, r) for n, c, a, d, r in
             (("cat", 0.75, "y", -1, 0), ("acorn", 0.75, "x", 1, 0), ("paw", 0.75, "y", 1, 0), ("h", 0.75, "x", -1, 0), ("moon", 0.0, "z", 1, 0), ("star", 0.0, "z", -1, 0))]
-    m = wood("#b98c5e", along="x", scale=1.3, rough=0.62, decal=pics, edge="#dfbd8c", edge_amount=0.75, edge_width=0.14)
+    m = wood("#b98c5e", along="x", scale=1.3, rough=0.62, decal=pics, edge="#dfbd8c", edge_amount=0)
+    bare = wood("#b98c5e", along="x", scale=1.3, rough=0.62, edge="#dfbd8c", edge_amount=0.6, edge_width=0.14)
 
     def rubbed(g, c):                                              # paint rubbed through to the wood here and there
         w = g.mul(g.step(g.noise(2.4, 5, 0.7), 0.63, 0.68), g.step(g.cells(0.9), 0.50, 0.70))
         return g.mix(c, "#b98c5e", g.mul(w, 0.75))
     recolor(m, rubbed)
-    body = soft_box((s - 0.05,) * 3, 0.13, (0, 0, s / 2), m, edge=5, mid=6, wobble=0.006, seed=4)
+    body = soft_box((s - 0.05,) * 3, 0.13, (0, 0, s / 2), bare, edge=5, mid=6, wobble=0.006, seed=4)
     dent(body, (0.73, -0.73, 1.48), 0.26, 0.07, (-1, 1, -1)), dent(body, (-0.73, -0.72, 0.55), 0.20, 0.05, (1, 1, 0)), dent(body, (-0.73, 0.73, 1.2), 0.2, 0.05, (1, -1, 0))
-    out = [body]
+    out = [prune(body, lambda c, n, v: all(sum(abs(q) < 0.45 for q in (p.x, p.y, p.z - s / 2)) >= 2 for p in v))]
     for rot in ((0, 0, 0), (180, 0, 0), (90, 0, 0), (-90, 0, 0), (0, 90, 0), (0, -90, 0)):       # the pictures are thin tiles
         tile = prism(rect(q, q), 0.06, (0, 0, s / 2 - 0.06), m, 0.018, 0.12)
         out.append(move(move(tile, rot=rot), (0, 0, s / 2)))
@@ -264,11 +304,12 @@ def eraser():
         g.put(d.inputs[0], g.pos)
         d.inputs[1].default_value = (-1.0, -0.55, 0.58)
         s = g.step(g.add(d.outputs["Value"], g.mul(g.sub(g.noise(4.0, 5, 0.7), 0.5), 0.55)), 0.62, 0.22)
-        return g.mix(c, "#3c3a46", g.mul(s, 0.82))
+        return g.mix(c, "#3c3a46", g.mul(s, 0.9))
     recolor(m, two)
-    out = [soft_box((2.0, 1.04, 0.555), 0.10, (0, 0, 0.2925), m, edge=4, mid=18, wobble=0.012, seed=6)]
-    dent(out[0], (-1.0, -0.52, 0.57), 0.72, 0.30, (0.75, 0.5, -0.55))        # the corner that does the work
-    dent(out[0], (-1.0, 0.52, 0.57), 0.40, 0.09, (0.8, -0.6, -0.5)), dent(out[0], (1.0, 0.52, 0.57), 0.34, 0.07, (-0.8, -0.6, -0.5))
+    out = [soft_box((2.0, 1.04, 0.555), 0.10, (0, 0, 0.2925), m, edge=3, mid=(16, 9, 4), wobble=0.012, seed=6)]
+    dent(out[0], (-1.0, -0.52, 0.57), 0.66, 0.21, (0.75, 0.5, -0.5))        # the corner that does the work
+    dent(out[0], (-1.0, 0.52, 0.57), 0.40, 0.05, (0.8, -0.6, -0.5)), dent(out[0], (1.0, 0.52, 0.57), 0.34, 0.04, (-0.8, -0.6, -0.5))
+    prune(out[0], lambda c, n, v: all(0.02 < p.x < 0.56 for p in v))
     # the paper sleeve: a strip round the middle, its edge torn towards the used end
     ring = fillet(rect(1.105, 0.60, (0, 0.30)), 0.085, 5, closed=True)
     x0, x1, nx = -0.34, 0.62, 10
@@ -314,6 +355,14 @@ def cards():
             left = lambda q: q[0] < 0 and q[1] < 0
             ol = [q for q in ol if left(q)] + bite + [q for q in ol if not left(q) and not (q[0] > 0 and q[1] < 0)]
         o = prism(ol, p - 0.006, (0, 0, 0), m, 0.010, segments=1)
+        bm = bmesh.new()                                           # hollow where other cards cover it
+        bm.from_mesh(o.data)
+        big = [f for f in bm.faces if f.calc_area() > 2 and (f.normal.z < 0 or k < n - 1)]
+        for f in big:
+            bmesh.ops.inset_individual(bm, faces=[f], thickness=0.17 if k < n - 2 or f.normal.z < 0 else 0.45)
+        bmesh.ops.delete(bm, geom=big, context="FACES")
+        bm.to_mesh(o.data)
+        bm.free()
         a = 0.0 if top else r.uniform(-1.3, 1.3)
         x, y = (0.0, 0.0) if top else (r.uniform(-0.045, 0.045), r.uniform(-0.045, 0.045))
         if k == n - 2:
@@ -335,7 +384,7 @@ def spool():
     bumps = r.uniform(-0.022, 0.020, turns + 2)
     for k in range(turns * per + 1):
         t = k / per
-        a = math.radians(-60) + 2 * math.pi * t
+        a = math.radians(32) + 2 * math.pi * t
         rad = 0.692 + np.interp(t, range(turns + 2), bumps) + 0.006 * math.sin(3 * a + t)
         path.append((rad * math.cos(a), rad * math.sin(a), z0 + (z1 - z0) * t / turns + 0.012 * math.sin(2 * a + 1.7 * t)))
     path[0], path[1] = [(0.58 * p[0] / math.hypot(*p[:2]), 0.58 * p[1] / math.hypot(*p[:2]), p[2]) if i == 0 else (0.64 * p[0] / math.hypot(*p[:2]), 0.64 * p[1] / math.hypot(*p[:2]), p[2]) for i, p in enumerate(path[:2])]
@@ -372,7 +421,7 @@ def pencil():
     ring = lambda f: [(f(t)[0], f(t)[1] * math.cos(t), zc + f(t)[1] * math.sin(t)) for t in ang]
     shift = lambda t: 0.018 * math.sin(2 * t + 1)                  # sharpened by hand, so not quite straight
     end = lambda t: tip0 - (hexa(t) - 0.006) / slope + shift(t)
-    paint = painted("#b8934a", rough=0.42, wear=0.75, along="x", decal=Decal("things_pencil.png", (-0.02, zc + a * 0.50), (2.55, 0.138), "y", -1))
+    paint = painted("#b8934a", rough=0.42, wear=0.75, along="x", decal=Decal("things_pencil.png", (-0.02, zc + a * 0.49), (2.45, 0.128), "y", -1))
 
     def bitten(g, c):
         x, y, z = g.axes()
@@ -385,6 +434,7 @@ def pencil():
     for x, t, d in ((-1.66, 62, 0.05), (-1.50, 84, 0.055), (-1.35, 58, 0.045), (-1.70, 118, 0.05), (-1.46, 128, 0.05), (-1.62, -20, 0.05), (-1.40, -30, 0.045), (-1.24, 100, 0.035), (-1.55, 235, 0.05)):
         q = math.radians(180 - t)
         dent(body, (x, hexa(q) * math.cos(q), zc + hexa(q) * math.sin(q)), 0.105, d, (0, -math.cos(q), -math.sin(q)))
+    sharp(body, 15)
     out.append(body)
     bare = wood("#c79d6c", along="x", scale=2.0, rough=0.7, edge_amount=0.2)
     cone = lambda x0, x1, m, k=8: loft([ring(lambda t, x=x: (x, slope * (tip0 - x) + 0.0)) for x in np.linspace(x0, x1, k)], m)
@@ -470,7 +520,7 @@ def crayon_b():
 @prop("ruler_ramp", res=1536, ground=True, underside=True, views=((0, 48), (35, 28), (215, 24), (0, 86)))
 def ruler_ramp():
     L, W, T = 4.6, 2.2, 0.25
-    m = wood("#a37b52", along="x", scale=0.7, rough=0.58, decal=Decal("things_ruler.png", (0, 0), (L, W)), edge="#d4ae7c", edge_amount=0.7, edge_width=0.12)
+    m = wood("#967049", along="x", scale=0.7, rough=0.58, decal=Decal("things_ruler.png", (0, 0), (L, W)), edge="#d4ae7c", edge_amount=0.7, edge_width=0.12)
 
     def worn(g, c):                                                # paint and varnish rolled off where the balls get on
         x, y, z = g.axes()
@@ -478,8 +528,8 @@ def ruler_ramp():
         bare = g.ramp(g.noise(2.2, 4, 0.6, vec=g.scaled((0.3, 4, 1))), [(0.3, "#a17c57"), (0.7, "#c09a70")])
         return g.mix(c, bare, g.mul(k, 0.85))
     recolor(m, worn)
-    o = soft_box((L, W, T), 0.07, (0, 0, 0), m, edge=4, mid=18, wobble=0.006, seed=2)
-    for y, d in ((-0.62, 0.022), (0.42, 0.03), (1.1, 0.06), (-1.1, 0.05)):    # knocks along the lower edge
+    o = soft_box((L, W, T), 0.07, (0, 0, 0), m, edge=3, mid=(20, 12, 1), wobble=0.006, seed=2)
+    for y, d in ((-0.62, 0.015), (0.42, 0.02), (1.1, 0.03), (-1.1, 0.03)):    # knocks along the lower edge
         dent(o, (2.30, y, 0.125), 0.24, d, (-1, -0.5 * np.sign(y) if abs(y) > 1 else 0, -0.5))
     out, brass, hole = [o], metal("#a8834a", 0.45), flat("#241d2a", 0.9)
     for s in (0, 180):                                             # an eyelet to hang it up, seen from both sides

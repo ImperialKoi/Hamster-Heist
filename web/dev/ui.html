@@ -1,0 +1,56 @@
+<!doctype html><meta charset="utf-8"><title>paper interface test</title>
+<link rel="stylesheet" href="../css/base.css"><link rel="stylesheet" href="../css/ui.css">
+<style>
+  /* stand-in for the 3D desk: wall and window behind, felt in warm lamp light */
+  body { background: #241d38; overflow: hidden; }
+  #desk { position: fixed; inset: 0; background: radial-gradient(60% 75% at 30% 48%, #ffc98a52, #ffc98a00 70%), linear-gradient(#0000 34%, #0003 34.500%, #0000 38%), linear-gradient(#3a3b66 0 31%, #7a4a30 31% 34%, #6f5c68 34%, #594a5e 88%, #7a4a30 88% 95%, #1f1830 95%); }
+  #desk::before { content: ''; position: absolute; left: 33%; right: 33%; top: 0; height: 28%; border: 1.1rem solid #cbb591; border-top: 0; background: url(../assets/sky_night.webp) 60% 60% / 170%; }
+  #desk::after { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 110% at 40% 50%, #0000 55%, #140c2899); }
+</style>
+<div id="desk"></div><div id="hud"></div><div id="screens"></div>
+<script type="module">
+// ?screen=NAME shows one screen or one state of the scoreboard with made-up data. Without a name: the list of names.
+import { Hud } from '../js/hud.js';
+const need = [[8, 0, 0], [10, 0, 0], [16, 0, 0], [0, 3, 0], [0, 0, 3], [10, 2, 0], [20, 0, 0], [20, 5, 2]], seconds = [30, 45, 60, 60, 60, 75, 90, 180];
+const { STAGES } = await import('../js/engine.js');
+STAGES.forEach((s, i) => Object.assign(s, { index: i, need: need[i], seconds: seconds[i], players: i < 6 ? 1 : 2, touch: i < 2, cat: i === 5 || i === 7, raid: i > 5, parts: need[i].filter(Boolean).length }));
+const hud = (window.hud = new Hud(document.getElementById('hud')));
+const points = (s, st) => s.need.reduce((n, k, i) => n + (k ? Math.floor((1000 * st[i]) / k) : 0), 0);
+const duel = (a, b, more = {}, names = ['You', 'Biscuit'], stage = 7) => {
+  const s = STAGES[stage];
+  hud.begin({ stage: s, players: names.map((name, i) => ({ name, you: !i })) });
+  window.state = { points: [points(s, a[0]), points(s, b[0])], stored: [a[0], b[0]], cheeks: [a[1], b[1]], seconds: 101, night: 0.44, overtime: false, open: [false, false], ...more };
+  hud.update(state, 0.016);
+};
+const solo = (i, st, ch, left, medals) => {
+  const s = STAGES[i];
+  hud.begin({ stage: s, players: [{ name: 'You', you: true }], medals });
+  hud.update((window.state = { points: [points(s, st)], stored: [st], cheeks: [ch], seconds: left, night: 1 - left / s.seconds, overtime: false, open: [false] }), 0.016);
+};
+const SHOW = {
+  hud: () => duel([[12, 2, 1], [5, 1]], [[9, 3, 0], [2, 0]]),
+  'hud-start': () => duel([[0, 0, 0], [0, 0]], [[0, 0, 0], [0, 0]], { seconds: 180, night: 0 }),
+  'hud-open': () => duel([[8, 1, 0], [3, 2]], [[17, 5, 1], [1, 0]], { seconds: 62, night: 0.66, open: [false, true] }),
+  'hud-late': () => duel([[20, 4, 2], [0, 1]], [[18, 5, 1], [2, 0]], { seconds: 8, night: 0.96, open: [true, false] }, ['You', 'Round 105,704']),
+  'hud-overtime': () => duel([[16, 4, 1], [2, 0]], [[16, 4, 1], [4, 0]], { seconds: 22, night: 1, overtime: true }),
+  'hud-tin': () => duel([[13, 0, 0], [5, 0]], [[15, 0, 0], [8, 0]], { seconds: 48, night: 0.47 }, ['You', 'Duchess'], 6),
+  'hud-touch': () => solo(0, [5, 0, 0], [0, 0], 19.4, [{ medal: 1, seconds: 21.2 }, { medal: 2, seconds: 14.1 }, { medal: 3, seconds: 8.4 }]),
+  'hud-solo': () => solo(5, [6, 1, 0], [2, 1], 41, [{ medal: 1, seconds: 58.6 }, { medal: 2, seconds: 31.9 }, { medal: 3, seconds: 17.3 }]),
+  'hud-stamps': () => { SHOW.hud(); hud.stamp('Butterpaws!', { tone: 'bad', side: 0 }); hud.stamp('Berries done!', { tone: 'good', side: 1 }); hud.stamp('The cat is awake', { tone: 'info' }); },
+  'hud-pops': () => { SHOW['hud-open'](); hud.stamp('Pantry full!', { tone: 'gold' }); hud.pop(600, 480, '+6', 'good'); hud.pop(900, 520, '-4', 'bad'); hud.pop(1100, 460, 'Raid!', 'gold'); hud.hint('Hop over a dash, or roll out of the way.', ['Space']); },
+  'hud-hint': () => { SHOW['hud-touch'](); hud.hint('Roll! Touch the seeds, one after the other.', ['W', 'A', 'S', 'D']); },
+  'hud-3': () => { SHOW['hud-start'](); hud.count(3); }, 'hud-2': () => { SHOW['hud-start'](); hud.count(2); }, 'hud-go': () => { SHOW['hud-start'](); hud.count(0); },
+  'hud-replay': () => {
+    duel([[12, 2, 1], [5, 1]], [[9, 3, 0], [2, 0]], {}, ['Round 105,704', 'Round 98,000']);
+    const log = [[0, 0]], r = (a) => Math.abs(Math.sin(a * 12.9898) * 43758.5453) % 1;
+    for (let t = 1; t < 172; t++) log.push([log[t - 1][0] + (r(t) > 0.8 ? 50 * Math.ceil(r(t + 9) * 4) : 0), log[t - 1][1] + (r(t + 500) > 0.82 ? 50 * Math.ceil(r(t + 77) * 4) : r(t + 40) > 0.97 ? -150 : 0)].map((v) => Math.max(0, Math.min(3000, v))));
+    hud.replay({ ticks: 171 * 60, log, players: [{ name: 'Round 105,704' }, { name: 'Round 98,000' }], marks: [['RAM', 21], ['CAT_HIT', 47], ['RAID', 71], ['PART_DONE', 90], ['NUT_HOME', 104], ['FALL', 118], ['OVERTIME', 150], ['FULL', 170]].map(([kind, s]) => ({ kind, tick: s * 60 })), on: { seek: (t) => (window.sought = t), speed() {}, pause() {}, camera() {}, exit() {} } });
+    hud.replayAt({ tick: 79 * 60, speed: 1, paused: false });
+  },
+};
+const name = new URLSearchParams(location.search).get('screen');
+window.SHOW = SHOW; window.names = Object.keys(SHOW);
+if (SHOW[name]) SHOW[name](); else document.body.append(...window.names.map((n) => { const a = document.createElement('a'); a.href = '?screen=' + n; a.textContent = n; a.style = 'position:relative;display:inline-block;margin:.5rem;color:#fff'; return a; }));
+await document.fonts.ready;
+window.ready = true;
+</script>

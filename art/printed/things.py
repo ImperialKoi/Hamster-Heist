@@ -196,7 +196,7 @@ def hammy(p, x, y, s, body, back, flip=1, turn=0):
     o(0.34, -0.26, 0.19, 0.24, back, 20), o(0.34, -0.10, 0.23, 0.10, back, 20)
 
 
-@decal("things_card_back", 1400, 1000, worn=0.2, wobble=2)
+@decal("things_card_back", 1400, 1000, worn=0.04, wobble=2)
 def _(p):
     back, vine, pale = "#5b4c66", "#a797a0", "#cbb9ab"
     p.rect(0, 0, 1400, 1000, 80, fill="#d9caac")
@@ -225,7 +225,7 @@ def _(p):
 
 
 # ---------------------------------------------------------------------------------------------------------------- spool
-@decal("things_spool", 600, 600, worn=0.2)
+@decal("things_spool", 600, 600, worn=0.05)
 def _(p):
     c = "#7a3f4c"
     p.circle(300, 300, 298, fill="#e9dcbd")

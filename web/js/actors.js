@@ -173,8 +173,10 @@ export class HamsterActor {
     this.group.visible = this.under.visible = !gone;
     if (gone) return;
     put(this.group.position, t.x, t.y, t.z);
-    const sp = ball.speed, face = ball.face + Math.PI / 2, dizzy = ball.stun > 0;
-    const turn = Math.atan2(Math.sin(face - this.yaw), Math.cos(face - this.yaw)), step = this.first ? 1 : ease(ball.dashing ? 40 : 16, dt);
+    const cam = this.stage.camera.position, at = this.group.position;
+    // pose: looks at the camera (before and after a match); happy: hops with joy
+    const sp = ball.speed, face = this.pose || this.happy ? Math.atan2(cam.x - at.x, cam.z - at.z) + Math.sin(performance.now() * 0.0016) * 0.35 : ball.face + Math.PI / 2, dizzy = ball.stun > 0;
+    const turn = Math.atan2(Math.sin(face - this.yaw), Math.cos(face - this.yaw)), step = this.first ? 1 : ease(ball.dashing ? 40 : this.pose || this.happy ? 6 : 16, dt);
     this.yaw += turn * step;
 
     // The shell rolls like a wheel with the hamster facing forward; after a hit it tumbles freely.
@@ -206,7 +208,9 @@ export class HamsterActor {
     const wob = dizzy ? Math.sin(performance.now() * 0.03) * 0.3 : 0, shiver = ball.revving ? Math.sin(performance.now() * 0.09) * 0.03 : 0;
     this.body.rotation.set(this.lean, this.yaw + wob, this.tilt + wob * 0.5, 'YXZ');
     this.body.scale.set(1 - this.squash * 0.5, 1 + this.squash, 1 - this.squash * 0.5);
-    this.body.position.set(shiver, this.squash * 0.2, 0);
+    const hop = this.happy ? Math.abs(Math.sin(performance.now() * 0.0075)) : 0;
+    this.body.position.set(shiver, this.squash * 0.2 + hop * 0.13 - (this.happy ? 0.03 : 0), 0);
+    if (this.happy) this.body.scale.y *= 0.94 + hop * 0.1;
     this.group.scale.setScalar(ball.dashing ? 1.04 : 1);
     this.speed += (Math.max(sp, ball.revving ? 9 : 0) - this.speed) * ease(12, dt);
     const load = ball.load;

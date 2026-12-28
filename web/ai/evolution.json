@@ -1,0 +1,34 @@
+{
+ "brains": [
+  {
+   "round": 1,
+   "hours": 0.0,
+   "brain": "ai/evo-1.brain"
+  },
+  {
+   "round": 1024,
+   "hours": 0.0,
+   "brain": "ai/evo-2.brain"
+  },
+  {
+   "round": 4933,
+   "hours": 0.01,
+   "brain": "ai/evo-3.brain"
+  },
+  {
+   "round": 18562,
+   "hours": 0.04,
+   "brain": "ai/evo-4.brain"
+  },
+  {
+   "round": 60468,
+   "hours": 0.1,
+   "brain": "ai/evo-5.brain"
+  },
+  {
+   "round": 115639,
+   "hours": 0.37,
+   "brain": "ai/evo-6.brain"
+  }
+ ]
+}

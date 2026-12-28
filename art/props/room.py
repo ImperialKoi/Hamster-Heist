@@ -27,7 +27,7 @@ def lathe(profile, at=(0, 0, 0), mat=None, steps=48, round=0.06, rot=(0, 0, 0), 
     return move(_mats(from_bmesh(bm, "lathe"), mat), at, rot)
 
 
-def lighter(objs, ratio, least=150):
+def lighter(objs, ratio, least=100):
     """Fewer triangles on turned and draped parts; flat stretches go first, so nothing visible changes."""
     for o in objs:
         if o.name.split(".")[0] in ("lathe", "ring") and len(o.data.polygons) > least / 2:
@@ -159,7 +159,7 @@ def curtain(s, mat, tie, brass):
         x = a + (b - a) * (u + 0.0045 * math.sin(6.28319 * 12 * u))
         z += (0.05 * math.sin(6.28319 * 6 * u + 1) + 0.10 * (0.5 - u)) * v ** 6
         return (s * x, y, z)
-    o = grid(f, 48, 17, mat, lambda u, v: (u * 11, (1 - v) * 11.2), name="drape")
+    o = grid(f, 48, 15, mat, lambda u, v: (u * 11, (1 - v) * 11.2), name="drape")
     if s < 0:
         o.data.flip_normals()
     m = 0.5 * (edges(knot)[0] + edges(knot)[1])
@@ -320,7 +320,7 @@ def back_wall():
         if f.normal.y > 0.95:
             return True
         return all(v.co.y > 0.10 and (abs(v.co.x) > 9.03 or v.co.z < 2.0) for v in f.verts)
-    return cull(lighter(out, 0.42), hidden)
+    return cull(lighter(out, 0.38), hidden)
 
 
 # --------------------------------------------------------------------------------------------------------- the desk lamp

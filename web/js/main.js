@@ -36,6 +36,7 @@ class Run {
     if (stage.map?.name !== st.map) await stage.load(st.map);
     this.show = await Show.create(stage, this.match, this.looks, this.ghosts, fx);
     this.show.me = Math.max(0, this.me);
+    this.show.hamsters.forEach((h) => (h.pose = true));
     stage.night(0);
     stage.rig.snap = true;
     return this;
@@ -45,6 +46,7 @@ class Run {
   begin(count = true) {
     hud.begin({ stage: this.game.stage, players: this.names.map((name, i) => ({ name, you: i === this.me })) });
     if (this.target) hud.goal?.(this.target);
+    this.show.hamsters.forEach((h) => (h.pose = false));
     this.state = count ? 'count' : 'play';
     this.clock = count ? 0 : 99;
     stage.rig.mode = this.camera();

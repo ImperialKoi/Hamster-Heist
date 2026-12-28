@@ -29,6 +29,7 @@ def finish():
     for _ in range(30):                                          # average brightness 14 %
         s = np.clip(lin * g, 0, 1) ** (1 / 2.2)
         s = np.where(s > 0.34, 0.34 + (s - 0.34) * 0.6, s)       # the moonlight must not shout
+        s = s + np.array([0.010, 0.008, 0.034]) * (1 - s)         # shadows are blue-violet, never black
         g *= (0.14 / s.mean()) ** 1.6
     rng = np.random.default_rng(1)
     s = s * (1 + rng.normal(0, 0.03, (n, n, 1))) + rng.normal(0, 0.004, (n, n, 1))
@@ -70,7 +71,7 @@ def scene():
 
     # ---- round braided rug
     cx, cy = 21, -30
-    tones = ["#8d5f6c", "#c2a88a", "#5f6a94", "#a77a63", "#7d8a78", "#c2a88a", "#74587c"]
+    tones = ["#8d5f6c", "#c2a88a", "#5c617c", "#a77a63", "#7d8a78", "#c2a88a", "#74587c"]
     R = 1.0
     k = 0
     while R < 24:
@@ -99,9 +100,10 @@ def scene():
         ball = lathe([(0, 1.0), (0.7, 0.7), (1.0, 0.0), (0.7, -0.7), (0, -1.0)], (0.18 * s, 2.0, 2.7), felt(pom), 20, 0.5)
         warp(ball, 0.10, 2.2, 3)
         for o in parts + [ball]:
+            o.data.transform(Matrix.Scale(1.4, 4))
             move(o, at, (0, 0, turn))
-    slipper((-27.5, -13.5, 0), 28, 1, "#8c5a6d", "#e0cdb0")
-    slipper((-21.0, -17.5, 0), -52, -1, "#8c5a6d", "#e0cdb0")
+    slipper((-29.0, -11.5, 0), 28, 1, "#8c5a6d", "#e0cdb0")
+    slipper((-19.5, -16.0, 0), -52, -1, "#8c5a6d", "#e0cdb0")
 
     # ---- one sock (the other one is a mystery)
     def sock(at, turn):
@@ -112,8 +114,9 @@ def scene():
         P += [prism([(-1.78, z), (-1.78, z - 0.8), (1.76, z - 0.8), (1.76, z)], 0.88, mat=yarn("#d8c9ae", 1.6), round=0.3) for z in (3.2, 1.5)]
         for o in P:
             warp(o, 0.12, 0.25, 4)
+            o.data.transform(Matrix.Scale(1.25, 4))
             move(o, at, (0, 0, turn))
-    sock((-31, -44, 0), 63)
+    sock((-37, -40, 0), 63)
 
     # ---- wooden train on its way around the rug
     def wagon(at, turn, kind, color):
@@ -133,14 +136,15 @@ def scene():
                 P += [lathe([(0, 0.7), (0.5, 0.5), (0.7, 0.0), (0.5, -0.5), (0, -0.7)], (x, y, 2.6), wood("#8a5a3b"), 18, 0.3) for x, y in ((-0.6, 1.3), (0.6, 0.9), (0.0, -0.3), (-0.6, -1.5), (0.7, -1.4))]
         P.append(tube([(0, -3.0, 1.2), (0.2, -3.8, 1.1), (0, -4.6, 1.2)], 0.16, mat=metal("#c0924a"), sides=8))
         for o in P:
+            o.data.transform(Matrix.Scale(1.45, 4))
             move(o, at, (0, 0, turn))
     for i, (kind, c) in enumerate((("engine", "#6b8a86"), ("blocks", "#b9905a"), ("nuts", "#7f719c"))):
-        a = math.radians(38 - i * 15.5)
-        wagon((cx + 30 * math.cos(a), cy + 30 * math.sin(a), 0), math.degrees(a) + 3, kind, c)
+        a = math.radians(50 - i * 20.5)
+        wagon((cx + 31.5 * math.cos(a), cy + 31.5 * math.sin(a), 0), math.degrees(a) + 3, kind, c)
 
     # ---- open picture book on the rug
     def book(at, turn):
-        cover, leaf = cloth("#7b4a55", thread=4), paper("#e6d9bf", decal=Decal("floor_book.png", (0, 0), (15.6, 10.0), "z"))
+        cover, leaf = cloth("#7b4a55", thread=4), paper("#e6d9bf", decal=Decal("floor_book.png", at[:2], (15.6, 10.0), "z", rot=math.radians(turn)))
         P = [box((17.2, 11.4, 0.35), (0, 0, 0.2), cover, 0.12)]
 
         def page(u, v):
@@ -149,7 +153,7 @@ def scene():
         P.append(grid(page, 48, 4, leaf))
         for o in P:
             move(o, at, (0, 0, turn))
-    book((14, -41, 1.35), 24)
+    book((31, -40, 1.35), 24)
 
     # ---- the corner of the bed: a patchwork quilt hanging over its edge
     g = Graph("quilt")
@@ -157,11 +161,11 @@ def scene():
     u, v, _ = g.axes(n)
     S = 7.0
     cell = g.node("ShaderNodeTexWhiteNoise", {"noise_dimensions": "2D"}, Vector=g.vec(g.math("FLOOR", g.mul(u, 1 / S)), g.math("FLOOR", g.mul(v, 1 / S)))).outputs["Value"]
-    c = g.ramp(cell, [(0.0, "#6c7aa4"), (0.2, "#a07388"), (0.4, "#c4ad90"), (0.6, "#7c6a96"), (0.8, "#8c9a8c"), (1.0, "#5c6490")])
+    c = g.ramp(cell, [(0.0, "#747a92"), (0.2, "#94707c"), (0.4, "#a89680"), (0.6, "#77698a"), (0.8, "#828c80"), (1.0, "#666b86")])
     c.node.color_ramp.interpolation = "CONSTANT"
     fu, fv = g.math("ABSOLUTE", g.sub(g.math("FRACT", g.mul(u, 1 / S)), 0.5)), g.math("ABSOLUTE", g.sub(g.math("FRACT", g.mul(v, 1 / S)), 0.5))
     seam = g.max(fu, fv)
-    c = g.mix(c, "#d9cbb2", g.step(g.add(fu, fv), 0.27, 0.25, 0.0, 0.55))
+    c = g.mix(c, "#d9cbb2", g.step(g.add(fu, fv), 0.27, 0.25, 0.0, 0.28))
     c = g.mix(c, "#4a4060", g.mul(g.step(seam, 0.47, 0.495), 0.6))
     quilt = g.finish(c, 0.95, g.step(seam, 0.5, 0.30), 0.5, edge_amount=0.0, dirt=0.5, dirt_width=2.0)
     ex, ey = -39.0, -23.0                                        # where the mattress ends
@@ -185,23 +189,23 @@ def scene():
     o = grid(cover, 92, 170, quilt, lambda i, j: (-34 + 46 * i, 11 - 100 * j))
     lathe([(0, 21), (1.6, 20.2), (2.2, 18.6), (1.6, 17.0), (1.3, 16.4), (1.7, 15.5), (1.7, 0), (0, 0)], (ex + 4.4, ey - 4.4, 0), wood("#8a5f45", along="z", scale=0.5), 32, 0.5)
     # ---- a few building blocks, a ball of wool with its thread
-    for x, y, t, c in ((-9, -52, 20, "#a86a5a"), (-4.6, -55.5, 52, "#7d9a72"), (-7.6, -47.6, -12, "#b8953f"), (46, -52, 33, "#6c7aa4")):
+    for x, y, t, c in ((-41, -56, 20, "#a86a5a"), (-36.4, -58.5, 52, "#7d9a72"), (-39.6, -51.6, -12, "#b8953f"), (2, -6, 33, "#6c7aa4")):
         box((3.4, 3.4, 3.4), (x, y, 1.7), painted(c, wear=0.4), 0.35, (0, 0, t))
     wool = yarn("#b98a5c", 1.2)
-    lathe(flowing([(0, 2.6), (1.8, 1.9), (2.6, 0), (1.8, -1.9), (0, -2.6)], 16), (51, -9, 2.6), wool, 32, 0)
-    tube([(51, -11, 0.3), (47, -15, 0.3), (54, -20, 0.3), (58, -14, 0.3), (61, -24, 0.3), (55, -31, 0.3)], 0.3, mat=wool, sides=8, steps=10)
+    lathe(flowing([(0, 2.6), (1.8, 1.9), (2.6, 0), (1.8, -1.9), (0, -2.6)], 16), (55, -52, 2.6), wool, 32, 0)
+    tube([(55, -54, 0.3), (49, -58, 0.3), (42, -55, 0.3), (40, -60, 0.3), (32, -61, 0.3), (26, -58, 0.3)], 0.3, mat=wool, sides=8, steps=10)
 
     # ---- light: a faint blue fill from a low ceiling, and the moon through a stencil of the window (above the camera)
     world("#000000", 0.0)
-    fill = blib.area_light((10, 25, 62), (0, -8, 0), 110, 30000, "#8f8fe0")
+    fill = blib.area_light((4, -14, 62), (4, -14, 0), 110, 30000, "#9d9bdc")
     sun = bpy.data.lights.new("moon", "SUN")
-    sun.energy, sun.angle, sun.color = 5.0, math.radians(0.55), srgb("#a9bcf2")[:3]
+    sun.energy, sun.angle, sun.color = 4.0, math.radians(0.55), srgb("#a9bcf2")[:3]
     d = Vector((-0.22, -0.62, -0.75)).normalized()
     so = link(bpy.data.objects.new("moon", sun))
     so.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
     top = 80.0
     shift = -d * (top / -d.z)
-    x0, y0, pw, ph, gap, skew = -20.0, -57.0, 13.0, 17.0, 1.7, 0.33     # lower left corner of the bright patch on the floor
+    x0, y0, pw, ph, gap, skew = -25.0, -56.0, 13.0, 17.0, 1.7, 0.33     # lower left corner of the bright patch on the floor
     P = lambda a, b: (x0 + a + skew * b + shift.x, y0 + b + shift.y, top)
     W, H_ = 2 * pw + gap, 2 * ph + gap
     big = 600

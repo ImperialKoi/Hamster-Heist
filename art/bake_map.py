@@ -26,6 +26,8 @@ WEIGHT = {"back_wall": 0.30, "desk_top": 0.85}       # texels per unit, relative
 LAMP = dict(pos=(-9.0, 10.0, 19.0), target=(1.0, -2.0, 0.0), color="#ffcf8f", power=26000.0, angle=100.0, blend=0.55, size=1.3)
 WINDOW = dict(x=(-9.0, 9.0), z=(2.6, 13.0), y=11.0)
 BEAM = (-0.42, -1.0, -0.56)
+LAMPS = {"sill": dict(LAMP, pos=(-8.5, 2.2, 18.0), target=(0.5, -1.0, 0.0), power=25000.0)}  # this map ends at the wall, the lamp has to stay inside
+LIFT = {"ruler_plank": 0.07}                          # lies on top of felt and boards instead of exactly level with them
 
 
 def placeholder(name, solids):
@@ -157,6 +159,7 @@ def three(R):
 def main(name, fast, spp, render_it):
     t0 = time.time()
     models, m = build_maps.load(name)
+    LAMP = LAMPS.get(name, globals()["LAMP"])
     sc = clear()
     R = 1024 if fast else 4096 if name == "desk" else 2048
     spp = spp or (16 if fast else 64)
@@ -179,6 +182,7 @@ def main(name, fast, spp, render_it):
     for (p, t), (w, h), (x, y) in zip(inst, sizes, pos):
         me = t["mesh"].copy()
         Rm, at = build_maps.prop_rot(p), p["at"] + [0] * (3 - len(p["at"]))
+        at = [at[0], at[1], at[2] + LIFT.get(p["model"], 0)]
         me.transform(Matrix.Translation(at) @ Matrix(Rm.tolist()).to_4x4())
         uv = np.empty(len(me.loops) * 2, np.float32)
         me.uv_layers[0].data.foreach_get("uv", uv)
@@ -211,6 +215,16 @@ def main(name, fast, spp, render_it):
     sc.world = w
     bg = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND")
     bg.inputs[0].default_value, bg.inputs[1].default_value = (1, 1, 1, 1), 0.0
+    # The dark room: a little light from everywhere, more from behind the player, so that fronts are not black
+    nt = w.node_tree
+    co, dot, rng = nt.nodes.new("ShaderNodeTexCoord"), nt.nodes.new("ShaderNodeVectorMath"), nt.nodes.new("ShaderNodeMapRange")
+    dot.operation = "DOT_PRODUCT"
+    dot.inputs[1].default_value = (0.18, -0.88, 0.44)
+    for i, v in zip((1, 2, 3, 4), (-0.1, 1.0, 0.2, 1.0)):
+        rng.inputs[i].default_value = v
+    nt.links.new(co.outputs["Generated"], dot.inputs[0])
+    nt.links.new(dot.outputs["Value"], rng.inputs[0])
+    nt.links.new(rng.outputs[0], bg.inputs[0])
     d = bpy.data.lights.new("lamp", "SPOT")
     d.energy, d.color, d.spot_size, d.spot_blend, d.shadow_soft_size = LAMP["power"], srgb(LAMP["color"])[:3], math.radians(LAMP["angle"]), LAMP["blend"], LAMP["size"]
     lamp = link(bpy.data.objects.new("lamp", d))
@@ -228,10 +242,11 @@ def main(name, fast, spp, render_it):
     b.energy, b.angle = 3.0, math.radians(1.6)
     beam = link(bpy.data.objects.new("beam", b))
     beam.rotation_euler = Vector(BEAM).to_track_quat("-Z", "Y").to_euler()
+    frame = []
     if wall is None:                                   # no wall on this map: a window frame out of sight shapes the beam
         dark = material("frame", "#000000", 1)
         for (cx, cz, sx, sz) in ((0, 27, 90, 28), (0, -14, 90, 33.2), (-30, 7.8, 42, 10.6), (30, 7.8, 42, 10.6), (0, 7.8, 0.6, 10.6), (0, 7.8, 18, 0.5)):
-            shapes.box((sx, 0.4, sz), (cx, wy + 0.2, cz), dark, 0.0)
+            frame.append(shapes.box((sx, 0.4, sz), (cx, wy + 0.2, cz), dark, 0.0))
 
     c = sc.cycles
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.caustics_reflective, c.caustics_refractive = 6, 5, 0, False, False
@@ -244,6 +259,8 @@ def main(name, fast, spp, render_it):
     def bake(parts, samples, *on):
         for o in (lamp, sky, beam):
             o.hide_render = o not in on
+        for o in frame:
+            o.hide_render = lamp in on                 # it would stand between the lamp and small maps
         c.samples = samples
         t = time.time()
         bpy.ops.object.bake(type="DIFFUSE", pass_filter=parts, use_clear=True, margin=0, uv_layer="Light")
@@ -257,7 +274,7 @@ def main(name, fast, spp, render_it):
     full = bake({"DIRECT"}, 4, lamp)
     d.use_shadow = True
     bounce = bake({"INDIRECT"}, spp, lamp)
-    bg.inputs[1].default_value = 0.10
+    bg.inputs[1].default_value = 0.42
     soft = bake({"DIRECT", "INDIRECT"}, spp, sky)
     bg.inputs[1].default_value = 0.0
     ray = bake({"DIRECT", "INDIRECT"}, max(16, spp // 2), beam)

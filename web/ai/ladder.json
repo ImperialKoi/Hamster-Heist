@@ -1,0 +1,109 @@
+{
+ "rules": "e9f70802c26d",
+ "rivals": [
+  {
+   "rung": 1,
+   "id": "crumb",
+   "name": "Crumb",
+   "coat": "cream",
+   "wear": null,
+   "line": "Found a ball. Likes the ball.",
+   "brain": "ai/crumb.brain",
+   "elo": 436,
+   "round": 18562,
+   "hours": 0.04,
+   "heat": 1.0
+  },
+  {
+   "rung": 2,
+   "id": "pip",
+   "name": "Pip",
+   "coat": "slate",
+   "wear": null,
+   "line": "Counts to three. Then starts again.",
+   "brain": "ai/pip.brain",
+   "elo": 842,
+   "round": 115639,
+   "hours": 0.37,
+   "heat": 1.0
+  },
+  {
+   "rung": 3,
+   "id": "biscuit",
+   "name": "Biscuit",
+   "coat": "cocoa",
+   "wear": null,
+   "line": "Never met a seed they did not like.",
+   "brain": "ai/biscuit.brain",
+   "elo": 436,
+   "round": 18562,
+   "hours": 0.04,
+   "heat": 1.0
+  },
+  {
+   "rung": 4,
+   "id": "button",
+   "name": "Button",
+   "coat": "cream",
+   "wear": "patch_button",
+   "line": "Lost one eye, found every shortcut.",
+   "brain": "ai/button.brain",
+   "elo": 842,
+   "round": 115639,
+   "hours": 0.37,
+   "heat": 1.0
+  },
+  {
+   "rung": 5,
+   "id": "captain",
+   "name": "Captain Fold",
+   "coat": "slate",
+   "wear": "hat_paper",
+   "line": "Every desk is an ocean. Every seed is treasure.",
+   "brain": "ai/captain.brain",
+   "elo": 842,
+   "round": 115639,
+   "hours": 0.37,
+   "heat": 1.0
+  },
+  {
+   "rung": 6,
+   "id": "woolly",
+   "name": "Woolly",
+   "coat": "cocoa",
+   "wear": "hat_beanie",
+   "line": "Warm ears, cold nerves.",
+   "brain": "ai/woolly.brain",
+   "elo": 842,
+   "round": 115639,
+   "hours": 0.37,
+   "heat": 1.0
+  },
+  {
+   "rung": 7,
+   "id": "duchess",
+   "name": "The Duchess",
+   "coat": "cream",
+   "wear": "scarf_felt",
+   "line": "Will take your walnut and say thank you.",
+   "brain": "ai/duchess.brain",
+   "elo": 842,
+   "round": 115639,
+   "hours": 0.37,
+   "heat": 1.0
+  },
+  {
+   "rung": 8,
+   "id": "foil",
+   "name": "The Foil King",
+   "coat": "soot",
+   "wear": "crown_foil",
+   "line": "Has practised every single night.",
+   "brain": "ai/foil.brain",
+   "elo": 842,
+   "round": 115639,
+   "hours": 0.37,
+   "heat": 1.0
+  }
+ ]
+}

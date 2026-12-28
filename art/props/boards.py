@@ -66,7 +66,7 @@ def unwrap_board(o, share):
         q = best[1] if best else P
         ny = sum(f.normal.y * f.calc_area() for f in isl) / area
         nz = sum(f.normal.z * f.calc_area() for f in isl) / area
-        q = (q - q.min(0)) * (0.5 if ny > 0.6 or nz < -0.7 else 1.0)
+        q = (q - q.min(0)) * (0.5 if ny > 0.6 or nz < -0.7 else 1.5 if ny < -0.8 else 1.0)
         parts.append((*np.ptp(q, axis=0), loops, q))
     parts.sort(key=lambda p: -p[1])
     room, gap = 1 - share - 0.008, 0.0025
@@ -94,7 +94,7 @@ def unwrap_board(o, share):
     print(f"BOARD {o.name}: sides {a * 2048:.0f} pixels per unit, {len(parts)} islands", flush=True)
 
 
-SHARE = dict(cutting_board=0.70, coaster=0.80, coaster_star=0.80, coaster_leaf=0.80, ruler_plank=0.66, tray=0.76, shelf_board=0.70, game_board=0.66, sill=0.62, tin_lid=0.84)
+SHARE = dict(cutting_board=0.70, coaster=0.80, coaster_star=0.80, coaster_leaf=0.80, ruler_plank=0.66, tray=0.76, shelf_board=0.70, game_board=0.66, sill=0.62, tin_lid=0.77)
 
 
 def install():
@@ -258,10 +258,10 @@ def enamelled(color, inside, art=None, under="#d8ccb4", rough=0.36, chips=1.0, n
         c = art(g, c)
     d = inside(g)
     n = g.add(g.noise(1.9, 3, 0.55), g.mul(g.noise(9.0, 2, 0.5), 0.10))
-    n = g.sub(n, g.linear(d, 0.0, 0.75, 0.0, 0.17))
+    n = g.sub(n, g.linear(d, 0.0, 0.9, 0.0, 0.30))
     t = 0.685 - 0.05 * chips
     halo, bare = g.step(n, t, t + 0.006), g.step(n, t + 0.022, t + 0.030)
-    c = g.mix(g.mix(c, under, g.mul(halo, 0.75)), "#3b3038", bare)
+    c = g.mix(g.mix(c, under, g.mul(halo, 0.42)), "#3b3038", bare)
     h = g.add(g.mul(halo, -0.02), g.mul(g.noise(1.1, 2, 0.4), 0.012))
     return g.finish(c, g.linear(halo, 0, 1, rough, 0.75), h, 1.0, edge_amount=0.30, dirt=0.4, Specular_IOR_Level=0.5)
 
@@ -303,8 +303,8 @@ def cutting_board():
 def coaster_base(ground, seam, seed):
     c = cork("#a9784c", edge_amount=0.4, dirt=0.4)
     f = felt(ground, dirt=0.35, dirt_width=0.16, edge_amount=0.18)
-    out = [lathe([(2.36, -0.13), (2.50, -0.13, 0.05), (2.50, -0.40, 0.07), (2.3, -0.40)], mat=c, steps=72, wobble=0.012, seed=seed),
-           lathe([(0, 0), (2.46, 0, 0.075), (2.46, -0.16, 0.05), (2.3, -0.16)], mat=f, steps=72, round=0.06)]
+    out = [lathe([(2.36, -0.13), (2.50, -0.13, 0.05), (2.50, -0.40, 0.07), (2.3, -0.40)], mat=c, steps=60, wobble=0.012, seed=seed),
+           lathe([(0, 0), (2.46, 0, 0.075), (2.46, -0.16, 0.05), (2.3, -0.16)], mat=f, steps=60, round=0.06)]
     y = tinted(seam)
     n = 36
     for k in range(n):                                            # blanket stitch: over the edge, and a thread along it
@@ -346,10 +346,10 @@ def tag(angle, color, seam, name="tag"):
 @prop("coaster", res=2048, ground=True)
 def coaster():
     out = coaster_base("#594863", "#83728c", 1)
-    a, b = np.linspace(math.radians(62), math.radians(298), 40), np.linspace(math.radians(285), math.radians(75), 34)
+    a, b = np.linspace(math.radians(62), math.radians(298), 28), np.linspace(math.radians(285), math.radians(75), 24)
     moon = [(1.62 * math.cos(t), 1.62 * math.sin(t)) for t in a] + [(0.62 + 1.42 * math.cos(t), 1.40 * math.sin(t)) for t in b if math.hypot(0.62 + 1.42 * math.cos(t), 1.40 * math.sin(t)) < 1.60]
     moon = [(x + 0.32, y) for x, y in fillet(moon, 0.10, 3, closed=True)]
-    out += applique(moon, "#6d5b78", "#8f7f97")
+    out += applique(moon, "#685674", "#8a7a93")
     out += row(catmull([(-1.10, 0.36), (-0.98, 0.22), (-0.82, 0.22), (-0.70, 0.34)], 6, False), "#4a3a54", 0.045, 0.030, 0.10, 0.045)     # asleep
     out += row(catmull([(-0.92, -0.42), (-0.78, -0.54), (-0.62, -0.50)], 6, False), "#4a3a54", 0.045, 0.030, 0.10, 0.045)
     for k, (s, x, y) in enumerate(((0.24, 0.62, 0.50), (0.18, 1.12, 0.02), (0.13, 0.62, -0.28))):       # z z z
@@ -361,7 +361,7 @@ def coaster():
 def coaster_star():
     out = coaster_base("#3f5563", "#6c838d", 2)
     s = fillet([(x, y, 0.42 if k % 2 == 0 else 0.25) for k, (x, y) in enumerate(star(5, 1.86, 0.98, (0, -0.10), 94))], 0.3, 5, closed=True)
-    out += applique(s, "#4f6976", "#7a919b")
+    out += applique(s, "#4a6371", "#748b96")
     inner = [(x * 0.70, y * 0.70 - 0.03) for x, y in s]
     out += row(inner + [inner[0]], "#70888f", 0.045)
     # a darned hole: somebody was hungry
@@ -398,7 +398,7 @@ def coaster_leaf():
                 out_line += [(bx + br * math.cos(math.radians(a)), by + br * math.sin(math.radians(a))) for a in ((265, 235, 205, 175, 150) if by < 0.5 else (235, 205, 175, 145, 115))]
     turn = math.radians(-32)
     R = lambda pts: [(x * math.cos(turn) - (y - 0.15) * math.sin(turn), x * math.sin(turn) + (y - 0.15) * math.cos(turn)) for x, y in pts]
-    out += applique(R(out_line), "#586552", "#7f8c74")
+    out += applique(R(out_line), "#54614f", "#7a8770")
     vein = "#76836a"
     out += row(R([(0.0, -1.10), (0.03, 0.2), (0, 1.45)]), vein, 0.045, 0.032)
     for y, l in ((-0.72, 0.62), (-0.18, 0.78), (0.38, 0.60), (0.86, 0.34)):
@@ -414,7 +414,7 @@ def ruler_plank():
     g = G("ruler")
     f, fibre = g.grain(g.scaled(1.0, (3, 0, 0)), rings=1.6)
     c = g.ramp(f, [(0.26, "#4b3b3b"), (0.52, "#635049"), (0.82, "#766158")])
-    c, ink = g.ink(c, "boards_ruler", (0, 0), (5.2, 1.4), 0.46)
+    c, ink = g.ink(c, "boards_ruler", (0, 0), (5.2, 1.4), 0.40)
     x, y, z = g.axes()
     end = g.sub(2.6, g.math("ABSOLUTE", x))
     worn = g.step(g.add(end, g.mul(g.noise(3.0, 4, 0.6), 0.5)), 0.42, 0.16)
@@ -467,9 +467,9 @@ def shelf_paint():
     bare = g.ramp(grain, [(0.28, "#64504a"), (0.54, "#7d6557"), (0.82, "#8e7666")])
     front = g.add(y, 6.5)                                         # rubbed bare along the front edge and at the joints
     n = g.add(g.noise(1.0, 4, 0.62, vec=g.scaled((0.55, 1.6, 1.6))), g.mul(fibre, 0.22))
-    wear = g.sub(n, g.linear(front, 0.0, 0.85, 0.0, 0.26))
+    wear = g.sub(n, g.linear(front, 0.0, 1.3, 0.0, 0.32))
     wear = g.max(wear, g.sub(n, g.linear(joint, 0.0, 0.10, 0.10, 0.30)))
-    m = g.step(wear, 0.585, 0.615)
+    m = g.step(wear, 0.55, 0.575)
     c = g.mix(c, bare, g.mul(m, 0.85))
     c = g.mix(c, "#2c2842", g.mul(g.step(joint, 0.06, 0.02), 0.55))
     h = g.sum(g.mul(brush, 0.012), g.mul(m, -0.014), g.mul(fibre, 0.004))
@@ -527,7 +527,7 @@ def game_board():
     x, y, z = g.axes()
     mown = g.step(g.math("SINE", g.mul(x, math.pi / 1.9)), -0.25, 0.25)      # stripes like on a mown lawn
     c = g.ramp(g.sum(g.mul(brush, 0.5), g.mul(blot, 0.5), g.linear(mown, 0, 1, -0.085, 0.085)), [(0.30, "#33463f"), (0.52, "#3d534a"), (0.78, "#486055")])
-    c, line = g.ink(c, "boards_pitch", (0, 0), (24.4, 14.4), 0.27)
+    c, line = g.ink(c, "boards_pitch", (0, 0), (24.4, 14.4), 0.23)
     seam = g.math("ABSOLUTE", x)
     c = g.mix(c, "#8b6b52", g.mul(g.step(g.sub(g.noise(3.0, 4, 0.6), g.linear(seam, 0.03, 0.22, 0, 0.3)), 0.44, 0.48), 0.6))
     pitch = g.finish(c, 0.74, g.add(g.mul(brush, 0.010), g.mul(line, 0.010)), 1.0, edge="#6d8272", edge_amount=0.25, dirt=0.45, dirt_width=0.35)
@@ -570,7 +570,7 @@ def sill():
     t, joint, p = g.planks(4.6, None, 3.2)
     brush = g.noise(1.0, 4, 0.6, vec=g.scaled((0.14, 2.4, 2.4), vec=p))
     c = g.ramp(g.sum(g.mul(brush, 0.55), g.mul(g.noise(0.35, 3, 0.5), 0.45), g.linear(t, 0, 1, -0.03, 0.03)), [(0.30, "#43506b"), (0.52, "#4c5a76"), (0.78, "#576682")])
-    c, _ = g.ink(c, "boards_sill_flowers", (0, 0), (32, 9), 0.30)
+    c, _ = g.ink(c, "boards_sill_flowers", (0, 0), (32, 9), 0.24)
     c, _ = g.ink(c, "boards_sill_ring", (-8.2, 2.3), (2.9, 2.9), 0.42)
     f, fibre = g.grain(p, rings=0.8)
     bare = g.ramp(f, [(0.26, "#54464a"), (0.54, "#6d5b57"), (0.82, "#806d66")])
@@ -602,9 +602,9 @@ def tin_lid():
 
     def art(g, c):
         c, _ = g.ink(c, "boards_tin", (0, 0), (21.2, 21.2), 0.15)
-        c, _ = g.ink(c, "boards_tin_gold", (0, 0), (21.2, 21.2), 0.50)
+        c, _ = g.ink(c, "boards_tin_gold", (0, 0), (21.2, 21.2), 0.42)
         x, y, z = g.axes()
         band = g.step(g.math("ABSOLUTE", g.add(z, 0.36)), 0.055, 0.035)
         return g.mix(c, "#a8854e", g.mul(band, 0.8))
     m = enamelled("#40395f", inside, art, chips=1.0)
-    return [lathe([(0, 0), (9.72, 0, 0.1), (9.86, 0.035, 0.08), (10.18, 0.035, 0.08), (10.32, 0, 0.06), (10.50, 0, 0.13), (10.50, -0.58, 0.06), (10.60, -0.60, 0.06), (10.60, -0.80, 0.07), (10.3, -0.80)], mat=m, steps=120, round=0.06)]
+    return [lathe([(0, 0), (9.72, 0, 0.1), (9.86, 0.035, 0.08), (10.18, 0.035, 0.08), (10.32, 0, 0.06), (10.50, 0, 0.13), (10.50, -0.58, 0.06), (10.60, -0.60, 0.06), (10.60, -0.80, 0.07), (10.3, -0.80)], mat=m, steps=112, round=0.06)]

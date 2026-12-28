@@ -84,3 +84,10 @@ Decisions:
 - **Art pipeline**: `art/README.md` is the guide. Two workflows run in parallel (their scripts are kept under
   `~/.claude/projects/C--Users-ziwei-Downloads-ai-game/c2041ffe-14d1-4301-a738-cd089426430e/workflows/scripts/`): "model-the-props" (run wf_952f2ba6-4b6)
   and "client-parts" (run wf_981d51db-33f). If a session ends while they run, check which files exist and continue from there.
+- **Run t3** (1.5 h on this PC, 6 threads): stage 8 after 0.2 h, Elo 1379, whole list alone 74 %. Saved in `runs/t3`, can be continued (`HHSAVE2`).
+- Main loop `web/js/main.js` works with stand-ins for the parts that were not there yet (`web/dev/play.html`, `tmp/play_test.py`): 144 fps while training ran.
+- Light: the hidden window frame that shapes the moonbeam also blocked the lamp on small maps; the lamp of the windowsill stood outside the house. Fixed in
+  `art/bake_map.py`, plus a dim room light from the player's side so that fronts are not black.
+
+## Session 3 (2026-12-28)
+- Both helper workflows had been cut off by the usage limit, nearly done. Not restarted (they would start cold and cost a lot): the lead finishes their parts.

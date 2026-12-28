@@ -458,7 +458,7 @@ def cat_fur(freq, dark="#1a1723", base="#2b2833", light="#48425a", rim="#676081"
 VIEW = np.array([0, -math.cos(math.radians(38)), math.sin(math.radians(38))])       # the players see the cat from the front
 
 
-@prop("cat_paw", res=1024, underside=True, zoom=1.5, views=((0, 38), (40, 15), (90, 5), (180, 20)))
+@prop("cat_paw", res=1024, underside=True, zoom=1.1, views=((0, 30), (40, 15), (90, 5), (180, 20)))
 def cat_paw():
     fur = cat_fur((4.2, 4.2, 1.15), depth=0.09)
     o = sculpt("paw", S.paw, 6300, fur)
@@ -842,9 +842,9 @@ def crown_foil():
     tiltd = g.vm("DOT_PRODUCT", g.vm("SUBTRACT", v1.outputs["Color"], (0.5, 0.5, 0.5)), g.scaled(34.0))      # every facet leans its own way
     fine = g.vm("DOT_PRODUCT", g.vm("SUBTRACT", v2.outputs["Color"], (0.5, 0.5, 0.5)), g.scaled(75.0))
     tone = g.add(g.mul(a[0], 0.55), g.mul(b[1], 0.45))
-    c = g.ramp(tone, [(0.15, "#a9a5ac"), (0.50, "#cfcac6"), (0.85, "#f4efe4")])
-    c = g.mix(c, "#fffaf0", g.mul(crease, 0.5))
-    foil = g.finish(c, g.linear(b[2], 0, 1, 0.26, 0.42), g.add(g.mul(tiltd, 0.5), g.add(g.mul(fine, 0.16), g.mul(crease, 0.25))), 0.012, edge_amount=0, dirt=0.4, dirt_width=0.03, Metallic=0.8, Specular_IOR_Level=0.5)
+    c = g.ramp(tone, [(0.15, "#98949f"), (0.50, "#cac5c3"), (0.85, "#f4efe4")])
+    c = g.mix(c, "#fffaf0", g.mul(crease, 0.14))
+    foil = g.finish(c, g.linear(b[2], 0, 1, 0.26, 0.42), g.add(g.mul(tiltd, 0.5), g.add(g.mul(fine, 0.16), g.mul(crease, 0.10))), 0.014, edge_amount=0, dirt=0.4, dirt_width=0.03, Metallic=0.8, Specular_IOR_Level=0.5)
     n, points = 60, 6
     R = smooth_ring(ring_on(at, tilt, 0.004, n), 10)
     up = rotated((0, 0, 1), tilt)
@@ -889,7 +889,7 @@ def crown_foil():
 @prop("ball_trim", res=512, underside=True, views=((0, 48), (35, 20), (90, 5), (0, 89)))
 def ball_trim():
     # Whitish grey, because the game tints it in the player's colour.
-    wood_ = scaled(3, painted, "#dedbd4", under="#a9a39a", wear=0.35, strokes=1.0, edge_amount=0.4, dirt=0.4)
+    wood_ = scaled(6, painted, "#dedbd4", under="#b5afa6", wear=0.25, strokes=1.0, edge_amount=0.4, dirt=0.4)
     out = []
     for s in (1, -1):
         a = 2 * np.pi * np.arange(44) / 44

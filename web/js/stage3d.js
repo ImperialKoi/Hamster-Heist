@@ -34,7 +34,10 @@ const MAPS_CHUNK = THREE.ShaderChunk.lights_fragment_maps;
 const NO_IBL_DIFFUSE = MAPS_CHUNK.replace('irradiance += getIBLIrradiance( geometryNormal );', '');
 if (NO_IBL_DIFFUSE === MAPS_CHUNK) throw new Error('three.js changed: lights_fragment_maps');
 
-function bakedMaterial(src) {
+const NIGHT = '#0f1226';                                          // the darkness around everything
+
+// fade: the wall dissolves into the dark towards its ends, so that nobody sees where it stops
+function bakedMaterial(src, fade) {
   const m = src.clone();
   m.side = THREE.FrontSide;
   m.dithering = true;
@@ -53,7 +56,17 @@ function bakedMaterial(src) {
         irradiance += PI * ( bakedA * uScale.x + bakedB.g * uScale.y * uSky + bakedB.b * uScale.z * uBeam );`)
       .replace('#include <lights_fragment_maps>', NO_IBL_DIFFUSE.replace(/radiance \+= iblRadiance;/, 'radiance += iblRadiance * clamp( dot( irradiance, vec3( 0.6 ) ), 0.12, 1.0 );'));   // no gloss in dark corners
   };
-  m.customProgramCacheKey = () => 'baked';
+  if (fade) {
+    const inner = m.onBeforeCompile;
+    m.onBeforeCompile = (s) => {
+      inner(s);
+      s.uniforms.uNight = { value: new THREE.Color(NIGHT).convertLinearToSRGB() };
+      s.vertexShader = s.vertexShader.replace('#include <common>', 'varying vec2 vWall;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\n vWall = position.xy;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', 'varying vec2 vWall; uniform vec3 uNight;\n#include <common>')
+        .replace('#include <dithering_fragment>', 'gl_FragColor.rgb = mix( gl_FragColor.rgb, uNight, max( smoothstep( 19.0, 29.0, abs( vWall.x ) ), smoothstep( -1.5, -13.0, vWall.y ) ) );\n#include <dithering_fragment>');
+    };
+  }
+  m.customProgramCacheKey = () => (fade ? 'baked-fade' : 'baked');
   return m;
 }
 
@@ -80,7 +93,7 @@ export class Stage3D {
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#0f1226');
+    this.scene.background = new THREE.Color(NIGHT);
     this.room = new THREE.Group();                                 // the current map
     this.actors = new THREE.Group();                               // everything that moves
     this.scene.add(this.room, this.actors);
@@ -173,7 +186,7 @@ export class Stage3D {
       const model = models[n];
       if (!model) return;
       const g = model.geometry.clone(), light4 = new Float32Array(list.length * 4);
-      const mesh = new THREE.InstancedMesh(g, (model.baked ??= bakedMaterial(model.material)), list.length);
+      const mesh = new THREE.InstancedMesh(g, (model.baked ??= bakedMaterial(model.material, kind === 'back_wall')), list.length);
       for (const t of [mesh.material.map, mesh.material.normalMap, mesh.material.roughnessMap]) if (t) t.anisotropy = 8;
       list.forEach((p, i) => {
         const q = p.rot;                                           // column-major 3x3
@@ -208,16 +221,25 @@ export class Stage3D {
       put(sky.position, 0, info.wall + 13, h / 2 - 7);
       sky.name = 'sky';
       g.add(sky);
-    } else {
-      const t = await textures.loadAsync('assets/room_floor.webp').catch(() => null);
-      if (t) {
-        t.colorSpace = THREE.SRGBColorSpace;
-        const floor = new THREE.Mesh(new THREE.PlaneGeometry(150, (150 * t.image.height) / t.image.width), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }));
-        floor.rotation.x = -Math.PI / 2;
-        put(floor.position, 0, 12, -34);
-        floor.name = 'floor';
-        g.add(floor);
-      }
+    }
+    const t = await textures.loadAsync('assets/room_floor.webp').catch(() => null);
+    if (t) {
+      t.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.MeshBasicMaterial({ map: t, toneMapped: false });
+      m.onBeforeCompile = (s) => {
+        s.uniforms.uNight = { value: new THREE.Color(NIGHT) };
+        s.uniforms.uEnd = { value: info.wall ?? 90 };              // dark before it gets to the wall
+        s.vertexShader = s.vertexShader.replace('#include <common>', 'varying vec2 vFloor;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\n vFloor = ( modelMatrix * vec4( position, 1.0 ) ).xz * vec2( 1.0, -1.0 );');
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', 'varying vec2 vFloor; uniform vec3 uNight; uniform float uEnd;\n#include <common>')
+          .replace('#include <map_fragment>', `#include <map_fragment>
+            float far = max( smoothstep( 0.55, 1.0, length( vMapUv * 2.0 - 1.0 ) ), smoothstep( uEnd - 6.0, uEnd + 7.0, vFloor.y ) );
+            diffuseColor.rgb = mix( diffuseColor.rgb, uNight, max( far, smoothstep( 24.0, 60.0, abs( vFloor.x ) ) ) );`);
+      };
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(130, 130), m);
+      floor.rotation.x = -Math.PI / 2;
+      put(floor.position, 5, 44, -34);                             // the patch of moonlight shows below the front edge of the desk
+      floor.name = 'floor';
+      g.add(floor);
     }
     return g;
   }
@@ -233,7 +255,7 @@ export class Stage3D {
     this.light = info.light;
     const half = THREE.MathUtils.degToRad(L.angle / 2), c = Math.cos(half);
     this.lamp.color.setRGB(...L.color);
-        this.lamp.angle = half;
+    this.lamp.angle = half;
     this.lamp.penumbra = 1 - Math.acos(c + (1 - c) * L.blend) / half;
     this.lamp.shadow.focus = 0.72;
     put(this.lamp.position, ...L.pos);
@@ -363,7 +385,7 @@ export class CameraRig {
       follow = 14;
       put(g, me.x + Math.sin(yaw) * 1.8, me.y + Math.cos(yaw) * 1.8, me.z + 0.5);
     } else if (this.mode === 'close' && me) {
-      yaw = Math.sin(this.time * 0.35) * 0.5 + 0.1;
+      yaw = Math.sin(this.time * 0.35) * 0.4 + clamp(-me.x * 0.03, -0.4, 0.4);
       dist = 6.2;
       pitch = 0.42;
       follow = 3;

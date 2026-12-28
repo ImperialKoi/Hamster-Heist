@@ -285,7 +285,7 @@ def snowflake(p, x, y, r, color, turn=0, width=7):
         for t, l in ((0.45, 0.30), (0.72, 0.22)):
             for s in (-1, 1):
                 p.line(place([(t, 0), (t + l * 0.6, s * l)], x, y, r, a), color, width * 0.8)
-    p.circle(x, y, r * 0.16, fill=color)
+    p.circle(x, y, min(r * 0.16, width * 2.2), fill=color)
 
 
 def biscuit(p, x, y, r, kind, color, turn=0):

@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "arena.h"
 #include "match.h"
 #include "replay.h"
 #include "train.h"
@@ -11,7 +12,9 @@ static const char HELP[] =
     "hamster train [--run runs/main] [--threads 4] [--hours 0] [--save-every 1000] [--matches 256]\n"
     "    Trains, or goes on where the run in that folder stopped. Ctrl+C saves and stops.\n"
     "hamster check [--rules ID]\n"
-    "    Plays test matches and prints an id for the exact way this machine plays them. With --rules: is it the same as on the PC?\n";
+    "    Plays test matches and prints an id for the exact way this machine plays them. With --rules: is it the same as on the PC?\n"
+    "hamster rate, hamster solo\n"
+    "    Let saved brains play against each other or alone (used by publish.py; without options they explain themselves).\n";
 
 int main(int argc, char **argv) {
   setvbuf(stdout, 0, _IOLBF, 4096);
@@ -19,6 +22,8 @@ int main(int argc, char **argv) {
   obs_init();
   brain_init();
   const char *what = argc > 1 ? argv[1] : "help";
+  if (!strcmp(what, "rate")) return arena_rate(argc - 2, argv + 2);
+  if (!strcmp(what, "solo")) return arena_solo(argc - 2, argv + 2);
   TrainCfg c;
   unsigned long long expect = 0;
   train_defaults(&c);
