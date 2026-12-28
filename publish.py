@@ -97,6 +97,8 @@ def main():
             hours.setdefault(r, []).append((int(row["round"]), float(row["hours"])))
         for p in sorted(glob.glob(os.path.join(ROOT, r, "brains", "*.brain"))):
             brains.append(dict(head(p), run=r))
+    brains.sort(key=lambda b: (runs.index(b["run"]), b["round"]))
+    brains = [b for i, b in enumerate(brains) if not i or (b["run"], b["round"]) != (brains[i - 1]["run"], brains[i - 1]["round"])]   # latest.brain may be a copy
     ids = {b["rules"] for b in brains}
     mine = tool("check", check=False).stdout
     rules = next((i for i in ids if i in mine), None)

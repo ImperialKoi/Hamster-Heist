@@ -166,6 +166,7 @@ export class Screens {
     return [h('.shade.full'), h('.paper.sheet', tape('leaf'), h('h1', 'Settings'), slider('effects', 'Sounds'), slider('music', 'Music'),
       pick('camera', 'Camera', [['desk', 'Whole desk'], ['chase', 'Behind you']]), pick('quality', 'Picture', [['auto', 'Automatic'], ['high', 'Fine'], ['low', 'Fast']]),
       pick('shake', 'Camera shake', [[true, 'On'], [false, 'Off']]), pick('calm', 'Motion', [[false, 'Lively'], [true, 'Calm']]),
+      h('label', h('span', 'Full screen'), h('.pick', btn('On or off', () => this.act('fullscreen'), { cls: 'quiet', key: 'F', 'data-id': 'full' }))),
       h('footer', btn(this.sure ? 'Really forget everything?' : 'Start over', () => { if (this.sure) { forget(); this.sure = false; this.act('settings'); this.act('back'); } else { this.sure = true; this.again(); } }, { cls: 'quiet', 'data-id': 'forget' }), btn('Done', () => this.act('back'), { cls: 'first', key: 'Esc' })))];
   }
 
@@ -184,9 +185,9 @@ export class Screens {
   help() {
     const how = [['list', 'Fill your list: seeds, berries and walnuts. The fuller pantry at sunrise wins, a full one wins at once.'], ['cheeks', 'Cheeks hold eight seeds. Full cheeks make you slow, so roll home in time.'], ['nutball', 'A walnut is too big to carry. Push it into your nest.'],
       ['dash', 'Dash into the other hamster and its cheeks pop open.'], ['raid', 'Whoever leads by a lot has an open nest. Go and help yourself.'], ['cat', 'The paw lands where you are heading. Brake, or turn away.']];
-    const keys = [[['W', 'A', 'S', 'D'], 'or arrows: roll', 'left stick'], [['Space'], 'jump', 'A'], [['J'], 'or Shift, or click: dash', 'X'], [['C'], 'camera', 'Y'], [['R'], 'start again', 'View'], [['Esc'], 'pause', 'Menu']];
+    const keys = [[['W', 'A', 'S', 'D'], 'or arrows: roll', 'left stick'], [['Space'], 'jump', 'A'], [['J'], 'or Shift, or click: dash', 'X'], [['C'], 'camera', 'Y'], [['R'], 'start again', 'View'], [['Esc'], 'or P: pause', 'Menu'], [['F'], 'full screen', null]];
     return [h('.shade.full'), this.head('How to play'), h('.cards.three', how.map(([k, t], i) => h('.paper.card.how', { '--turn': turn(i) }, scene(k), h('p.hand', t)))),
-      h('.paper.keys', { '--turn': '-.3deg' }, keys.map(([k, t, pad]) => h('.k', h('span', k.map((x) => h('kbd', x))), h('b', t), h('small', pad))))];
+      h('.paper.keys', { '--turn': '-.3deg' }, keys.map(([k, t, pad]) => h('.k', h('span', k.map((x) => h('kbd', x))), h('b', t), pad && h('small', pad))))];
   }
 
   pause({ mode }) {

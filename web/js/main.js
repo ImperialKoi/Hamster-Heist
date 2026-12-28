@@ -467,6 +467,7 @@ const acts = {
   back: () => showMenu(),
   ready: () => { screens.hide(); run?.begin(); },
   settings: () => { sound.volume(store.settings); stage.resize(); if (run && run.mode !== 'title') stage.rig.mode = run.camera(); },
+  fullscreen,
   resume: () => { screens.hide(); run.paused = false; sound.quiet(false); },
   restart: async () => { const q = run; screens.hide(); if (await q.again()) { sound.quiet(false); q.begin(); } },
   again: async () => { const q = run; if (q.mode === 'replay') return q.controls.seek(0); screens.hide(); if (await q.again()) q.begin(); },
@@ -498,8 +499,18 @@ function pause() {
   openScreen('pause');
 }
 
+// Full screen. Esc normally leaves it; where the browser lets us, Esc keeps pausing the game and has to be held down to leave.
+async function fullscreen() {
+  try {
+    if (document.fullscreenElement) return void (await document.exitFullscreen());
+    await document.documentElement.requestFullscreen();
+    await navigator.keyboard?.lock?.(['Escape']);
+  } catch { /* not allowed here */ }
+}
+
 function key(code) {
   sound.unlock();
+  if (code === 'KeyF') return fullscreen(), true;
   if (screens.open) {
     if (code === 'KeyR' && screens.open === 'result') return act('again'), true;
     if (code === 'Escape' && screens.open === 'pause') return act('resume'), true;

@@ -411,8 +411,11 @@ static bool save_checkpoint(void) {
   fsync(fileno(f));  // a power cut must not leave a half-written checkpoint behind
 #endif
   ok = !fclose(f) && ok;
-  if (ok) replace_file(tmp, path);
-  else fprintf(stderr, "could not write %s (disk full?)\n", path);
+  if (ok) {
+    replace_file(tmp, path);
+    // and what it knows right now as a brain that can be played against (publish.py)
+    if (brain_save(path_to("brains/latest.tmp"), T.pi, T.s.round, T.s.decisions, T.s.stage, T.s.elo, T.s.rules)) replace_file(path_to("brains/latest.tmp"), path_to("brains/latest.brain"));
+  } else fprintf(stderr, "could not write %s (disk full?)\n", path);
   return ok;
 }
 

@@ -35,7 +35,7 @@ def list_brains(folder):
             continue
         if h[0] == b"HHBRAIN1":
             out.append({"file": os.path.basename(p), "round": h[7], "stage": h[5] + 1, "elo": round(h[6]), "decisions": h[8], "rules": f"{h[9]:012x}"})
-    return out
+    return sorted(out, key=lambda b: b["round"])
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
