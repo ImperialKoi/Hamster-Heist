@@ -111,3 +111,7 @@ Decisions:
 - **Practice starts in duels** (`--scatter-duel`): tested from the same checkpoint, 16 minutes each: 1228 with, 1226 without, 50:50 against each other. No use, so off.
   Two runs with the same settings can differ by 50-100 points and by a factor of two in the time a lesson takes: never judge a change from one run each.
 - A run from zero with the final trainer passes all seven lessons after 63-65 M decisions (14 minutes on this PC with 5 threads; estimated an hour or two on the Pi).
+
+### Finished (2026-12-28)
+All tests pass: `test_game.py` (61 checks), sound, lab, engine, observations, gradients, WASM = Windows = ARM, packages. 2560x1600: ~100 fps, 1080p: 144 fps, no stalls.
+My test runs were deleted, `runs/pc-test` stays as an example (and as the source of the shipped rivals).
