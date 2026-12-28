@@ -1,7 +1,10 @@
+# LF everywhere: scripts and sources get copied to a Linux Pi
+* text=auto eol=lf
+*.png binary
+*.webp binary
+*.jpg binary
+*.glb binary
+*.wasm binary
+*.bin binary
+*.ogg binary
 *.bat text eol=crlf
-*.sh text eol=lf
-*.c text eol=lf
-*.h text eol=lf
-*.js text eol=lf
-*.py text eol=lf
-*.md text eol=lf
