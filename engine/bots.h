@@ -15,6 +15,7 @@ extern const BotStyle BOT_STYLES[BOT_COUNT];
 
 typedef struct {
   int kind;
+  BotStyle style;   // starts as BOT_STYLES[kind]
   Rng rng;
   int goal;         // what it is doing: a slot in item[], or one of the values below. Kept to avoid dithering
   int stuck, detour, detour_dir;
@@ -22,4 +23,5 @@ typedef struct {
 enum { GOAL_NONE = -1, GOAL_NUT = 100, GOAL_HOME, GOAL_HUNT, GOAL_RAID };
 
 void bot_init(Bot *b, int kind, uint64_t seed);
+void bot_vary(Bot *b);  // gives it a random character: variety for training
 uint32_t bot_act(Bot *b, const Game *g, int me);  // call every STEP_TICKS, hold the result in between

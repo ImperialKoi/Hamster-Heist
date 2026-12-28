@@ -9,7 +9,7 @@
 #include "pool.h"
 #include "replay.h"
 
-typedef struct { const float *pi; float heat; int bot; } Side;  // pi = 0: the scripted bot
+typedef struct { const float *pi; float heat; int bot; bool vary; } Side;  // pi = 0: the scripted bot
 typedef struct { Fwd fwd; float ob[OBS_MAX], logits[LOGITS_MAX]; Match m; } Table;
 
 static const char *BOTS[BOT_COUNT] = {"idle", "rookie", "forager", "bully", "raider"};
@@ -27,6 +27,7 @@ static const Result *play(Table *t, int stage, uint64_t seed, uint64_t luck, con
   for (int s = 0; s < 2; s++) {
     eyes_reset(&m->eyes[s], &m->g, s);
     if (!side[s].pi) bot_init(&bot[s], side[s].bot, luck + (uint64_t)s);
+    if (side[s].vary) bot_vary(&bot[s]);
   }
   for (;;) {
     uint8_t act[2][ACT_HEADS];
@@ -53,6 +54,7 @@ static const Result *play(Table *t, int stage, uint64_t seed, uint64_t luck, con
 static bool get_player(const char *name, Side *s, BrainHead *h) {
   *s = (Side){.heat = 1.0f};
   memset(h, 0, sizeof *h);
+  if (!strcmp(name, "bot:mix")) return s->bot = BOT_RAIDER, s->vary = true;  // another character in every match
   if (!strncmp(name, "bot:", 4)) {
     for (int k = 0; k < BOT_COUNT; k++)
       if (!strcmp(name + 4, BOTS[k])) return s->bot = k, true;

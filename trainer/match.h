@@ -14,6 +14,7 @@ typedef struct {              // everything needed to judge a match and to save 
   int stored[2][KINDS];
   Totals tot[2];
   uint64_t seed, hash;
+  bool varied;                // the rival was not one of the fixed yardsticks: does not count for the strength
   float score;                // sum of rewards of the learner (hamster `side`)
   int n;                      // decisions
   char log[2][DECISIONS_MAX]; // the buttons held during each step, one letter each (see replay.c)
@@ -23,6 +24,7 @@ typedef struct {              // how new matches are set up. Written by the main
   float stage_p[STAGE_COUNT];
   float self_p, bot_p;        // in duels: chance to play itself, a scripted bot. The rest goes to older versions
   float bot_kind_p[BOT_COUNT];
+  float variety;              // share of bots with a random character, and of older versions that play less carefully
 #define ACTIVE 4
   int active[ACTIVE], n_active;  // league slots currently playing
   const float *league_pi[64];    // their parameters
@@ -34,6 +36,7 @@ typedef struct {
   Eyes eyes[2];
   uint32_t in[2];             // buttons chosen at the last decision, now taking effect
   Bot bot;
+  float foe_heat;             // how carefully an older version plays: 1 = as it learnt, more = sloppier
   Rng rng;
   float phi[2], got[2];
   int lead, worst[2];

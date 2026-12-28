@@ -80,8 +80,14 @@ void match_begin(Match *m, const Plan *p) {
     float u = rng_f(&m->rng);
     r->foe = u < p->self_p || (u >= p->self_p + p->bot_p && !p->n_active) ? FOE_SELF : u < p->self_p + p->bot_p ? FOE_BOT : p->active[rng_int(&m->rng, p->n_active)];
     if (r->foe != FOE_SELF) r->side = (int)(rng_u32(&m->rng) & 1);
-    if (r->foe == FOE_BOT) bot_init(&m->bot, r->bot = pick(&m->rng, p->bot_kind_p, BOT_COUNT), r->seed);
-    if (r->foe >= 0) r->foe_round = p->league_round[r->foe];
+    m->foe_heat = 1.0f;
+    if (r->foe == FOE_BOT) {
+      bot_init(&m->bot, r->bot = pick(&m->rng, p->bot_kind_p, BOT_COUNT), r->seed);
+      if (r->bot != BOT_IDLE && rng_f(&m->rng) < p->variety) bot_vary(&m->bot), r->varied = true;
+    } else if (r->foe >= 0) {
+      r->foe_round = p->league_round[r->foe];
+      if (rng_f(&m->rng) < 0.6f * p->variety) m->foe_heat = 1.0f + 2.0f * rng_f(&m->rng), r->varied = true;
+    }
   }
   for (int i = 0; i < 2; i++) eyes_reset(&m->eyes[i], &m->g, i);
 }

@@ -29,7 +29,7 @@ double now_seconds(void) {
 
 void train_defaults(TrainCfg *c) {
   *c = (TrainCfg){.threads = 4, .matches = 512, .horizon = 64, .epochs = 3, .minibatch = 8192, .save_every = 1000, .patience = 150000000,
-                  .last_stage = STAGE_COUNT - 1, .lr = 3e-4f, .gamma = 0.997f, .lambda = 0.95f, .kl = 0.012f, .lr_max = 0, .entropy = 1.0f, .seed = 1};
+                  .last_stage = STAGE_COUNT - 1, .lr = 3e-4f, .gamma = 0.997f, .lambda = 0.95f, .kl = 0.012f, .lr_max = 0, .entropy = 1.0f, .variety = 0.7f, .seed = 1};
   strcpy(c->dir, "runs/main");
 }
 
@@ -137,7 +137,9 @@ static void rollout_job(int tid, void *arg) {
       fwd_run(&w->fwd, &PI, T.slot_pi[q], ob, w->ids, n, w->logits, ACT_LOGITS);
       for (int i = 0; i < n; i++) {
         uint32_t s = w->ids[i];
-        act_sample(&w->rng, w->logits + (size_t)i * ACT_LOGITS, act_mask(&T.match[s / 2].g, (int)(s & 1)), w->acts[s / 2 - a][s & 1]);
+        float *logits = w->logits + (size_t)i * ACT_LOGITS, heat = T.match[s / 2].foe_heat;
+        for (int k = 0; heat != 1.0f && k < ACT_LOGITS; k++) logits[k] /= heat;
+        act_sample(&w->rng, logits, act_mask(&T.match[s / 2].g, (int)(s & 1)), w->acts[s / 2 - a][s & 1]);
       }
     }
     // Play one step with the previous choices, then make the new ones the next to take effect
@@ -240,9 +242,10 @@ static void adam_job(int tid, void *arg) {
 static const float ENTROPY[ACT_HEADS] = {0.006f, 0.003f, 0.003f};  // the least bonus for being unpredictable: direction, jump, dash
 
 // Big steps at first, smaller and smaller ones later: a run that goes on for weeks should settle instead of wobbling.
+static float calmer(float from, float least) { return fminf(1.0f, fmaxf(least, sqrtf(from / (float)(T.s.decisions + 1)))); }
 static float lr_max(void) {
   if (T.c.lr_max > 0) return T.c.lr_max;
-  return 1e-3f * fminf(1.0f, fmaxf(0.1f, sqrtf(5e8f / (float)(T.s.decisions + 1))));
+  return 1e-3f * calmer(1.5e8f, 0.05f);
 }
 
 static PpoStats learn(Rng *rng) {
@@ -300,7 +303,7 @@ static PpoStats learn(Rng *rng) {
   const float floor_[ACT_HEADS] = {early ? 1.2f : 0.9f, early ? 0.12f : 0.05f, early ? 0.10f : 0.04f};
   for (int h = 0; h < ACT_HEADS; h++) {
     float e = (float)(total.entropy[h] / (total.n > 0 ? total.n : 1));
-    T.ppo.ent_coef[h] = fminf(fmaxf(T.ppo.ent_coef[h] * expf(0.2f * (1.0f - e / floor_[h])), ENTROPY[h] * T.c.entropy), 0.06f);
+    T.ppo.ent_coef[h] = fminf(fmaxf(T.ppo.ent_coef[h] * expf(0.2f * (1.0f - e / floor_[h])), ENTROPY[h] * T.c.entropy * calmer(3e8f, 0.3f)), 0.06f);
   }
   return total;
 }
@@ -325,7 +328,8 @@ static void make_plan(Rng *rng) {
   for (int k = T.c.first_stage; k < s && sum > 0.0f; k++) p->stage_p[k] = rest * weak[k] / sum;  // old lessons, mostly the ones it is forgetting
   float wins = average(T.s.school[s].good, T.s.school[s].n);
   p->self_p = 0.55f;
-  p->bot_p = s >= 6 && T.s.school[s].n > 100 ? fmaxf(0.08f, 0.3f - 0.25f * wins) : 0.3f;
+  p->variety = T.c.variety;
+  p->bot_p = s >= 6 && T.s.school[s].n > 100 ? fmaxf(0.08f + 0.2f * p->variety, 0.3f - 0.25f * wins) : 0.3f;   // people play differently from its own kind, so never without bots
   float kinds[BOT_COUNT] = {0.02f, 0.16f, 0.22f, 0.3f, 0.3f};
   if (s == 7) {  // The whole list is a lot at once: practise it with a rival that just sits there, until that works.
     float idle = 0.03f + 0.30f * (1.0f - T.s.alone);
@@ -469,8 +473,8 @@ static void book(const Result *r) {
   int full = 0;
   for (int k = 0; k < KINDS; k++) full += STAGES[r->stage].need[k] ? 1000 : 0;
   bool finished = duel ? r->winner >= 0 && r->points[r->winner] >= full : r->points[0] >= full;
-  bool practice = duel && r->foe == FOE_BOT && r->bot == BOT_IDLE;
-  if (practice && r->stage == STAGE_COUNT - 1) T.s.alone += 0.01f * ((float)(finished && won) - T.s.alone);
+  bool idle = duel && r->foe == FOE_BOT && r->bot == BOT_IDLE, practice = idle || r->varied;
+  if (idle && r->stage == STAGE_COUNT - 1) T.s.alone += 0.01f * ((float)(finished && won) - T.s.alone);
   if (!duel || (r->foe == FOE_BOT && !practice)) {
     s->good[s->at] = duel ? (won ? 1.0f : r->winner < 0 ? 0.5f : 0.0f) : finished;
     s->secs[s->at] = (float)r->ticks / TICK_HZ;

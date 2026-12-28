@@ -9,7 +9,17 @@ const BotStyle BOT_STYLES[BOT_COUNT] = {
 };
 
 void bot_init(Bot *b, int kind, uint64_t seed) {
-  *b = (Bot){.kind = kind, .rng = rng_make(seed, 77), .goal = GOAL_NONE};
+  *b = (Bot){.kind = kind, .style = BOT_STYLES[kind], .rng = rng_make(seed, 77), .goal = GOAL_NONE};
+}
+
+void bot_vary(Bot *b) {
+  Rng *r = &b->rng;
+  float slips = rng_f(r);
+  b->style.greed = 2 + rng_int(r, 7);
+  b->style.hunt = rng_f(r) < 0.45f ? 99 : 1 + rng_int(r, 8);
+  b->style.raid = rng_f(r) < 0.35f ? 0.0f : rng_f(r);
+  b->style.wander = 0.02f + 0.28f * slips * slips;
+  b->style.caution = 0.2f + 0.8f * rng_f(r);
 }
 
 // Picks the direction that best leads to `goal` without rolling off something or into something.
@@ -94,7 +104,7 @@ static v3 follow(const World *w, const uint16_t f[GH_MAX][GW_MAX], v3 p, bool *h
 static float dist2(v3 a, v3 b) { return len2d(a.x - b.x, a.y - b.y); }
 
 uint32_t bot_act(Bot *bot, const Game *g, int me) {
-  const BotStyle *st = &BOT_STYLES[bot->kind];
+  const BotStyle *st = &bot->style;
   const Ball *b = &g->b[me], *r = &g->b[!me];
   const World *w = g->w;
   if (b->respawn > 0 || b->stun > 0) return 0;
