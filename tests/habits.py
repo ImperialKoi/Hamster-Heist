@@ -1,5 +1,5 @@
 """What does a brain actually do? Plays matches in the browser engine and prints averages per match.
-    python tests/habits.py runs/t1 [stage 1-8] [opponent: self or a bot] [matches]"""
+    python tests/habits.py runs/pc-test [stage 1-8] [opponent: self or a bot] [matches]"""
 import base64, glob, json, os, sys, threading
 from browser import Browser, ROOT
 sys.path.insert(0, ROOT)

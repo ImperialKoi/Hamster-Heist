@@ -44,6 +44,7 @@ int main(int argc, char **argv) {
     else if (!strcmp(k, "--lr")) c.lr = (float)atof(v);
     else if (!strcmp(k, "--lr-max")) c.lr_max = (float)atof(v);
     else if (!strcmp(k, "--scatter")) c.scatter = (float)atof(v);
+    else if (!strcmp(k, "--scatter-duel")) c.scatter_duel = (float)atof(v);
     else if (!strcmp(k, "--variety")) c.variety = (float)atof(v);
     else if (!strcmp(k, "--entropy")) c.entropy = (float)atof(v);
     else if (!strcmp(k, "--gamma")) c.gamma = (float)atof(v);

@@ -25,7 +25,7 @@ typedef struct {              // how new matches are set up. Written by the main
   float stage_p[STAGE_COUNT];
   float self_p, bot_p;        // in duels: chance to play itself, a scripted bot. The rest goes to older versions
   float bot_kind_p[BOT_COUNT];
-  float scatter;              // share of solo matches with a practice start; half as many duels
+  float scatter, scatter_duel;  // share of matches with a practice start
   float variety;              // share of bots with a random character, and of older versions that play less carefully
 #define ACTIVE 4
   int active[ACTIVE], n_active;  // league slots currently playing

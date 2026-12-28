@@ -1,4 +1,4 @@
-"""Does the AI play better when it picks its favourite move more often?  python tests/heat.py runs/t1 [matches]"""
+"""Does the AI play better when it picks its favourite move more often?  python tests/heat.py runs/pc-test [matches]"""
 import base64, glob, os, sys, threading
 from browser import Browser, ROOT
 sys.path.insert(0, ROOT)

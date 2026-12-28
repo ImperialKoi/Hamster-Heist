@@ -29,7 +29,7 @@ double now_seconds(void) {
 
 void train_defaults(TrainCfg *c) {
   *c = (TrainCfg){.threads = 4, .matches = 512, .horizon = 64, .epochs = 3, .minibatch = 8192, .save_every = 1000, .patience = 150000000,
-                  .last_stage = STAGE_COUNT - 1, .lr = 3e-4f, .gamma = 0.997f, .lambda = 0.95f, .kl = 0.012f, .lr_max = 0, .entropy = 1.0f, .scatter = 0.35f, .variety = 0.7f, .seed = 1};
+                  .last_stage = STAGE_COUNT - 1, .lr = 3e-4f, .gamma = 0.997f, .lambda = 0.95f, .kl = 0.012f, .lr_max = 0, .entropy = 1.0f, .scatter = 0.35f, .scatter_duel = 0.17f, .variety = 0.7f, .seed = 1};
   strcpy(c->dir, "runs/main");
 }
 
@@ -330,6 +330,7 @@ static void make_plan(Rng *rng) {
   p->self_p = 0.55f;
   p->variety = T.c.variety;
   p->scatter = T.c.scatter;
+  p->scatter_duel = T.c.scatter_duel;
   p->bot_p = s >= 6 && T.s.school[s].n > 100 ? fmaxf(0.08f + 0.2f * p->variety, 0.3f - 0.25f * wins) : 0.3f;   // people play differently from its own kind, so never without bots
   float kinds[BOT_COUNT] = {0.02f, 0.16f, 0.22f, 0.3f, 0.3f};
   if (s == 7) {  // The whole list is a lot at once: practise it with a rival that just sits there, until that works.

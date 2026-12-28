@@ -105,7 +105,7 @@ void match_begin(Match *m, const Plan *p) {
       if (rng_f(&m->rng) < 0.6f * p->variety) m->foe_heat = 1.0f + 2.0f * rng_f(&m->rng), r->varied = true;
     }
   }
-  if (rng_f(&m->rng) < p->scatter * (m->g.n_players == 2 ? 0.5f : 1.0f))
+  if (rng_f(&m->rng) < (m->g.n_players == 2 ? p->scatter_duel : p->scatter))
     for (int i = 0; i < m->g.n_players; i++)
       if (match_learns(m, i)) scatter(m, i);
   for (int i = 0; i < 2; i++) eyes_reset(&m->eyes[i], &m->g, i);

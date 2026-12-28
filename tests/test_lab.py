@@ -112,8 +112,8 @@ if __name__ == "__main__" and sys.argv[1:] == ["serve"]:
 # ------------------------------------------------------------------------------------------------------------------ the checks
 def main():
     make_all()
-    real = os.path.join(ROOT, "runs", "t3")
-    if os.path.isdir(real): shutil.copytree(real, os.path.join(RUNS, "t3"), ignore=shutil.ignore_patterns("*.brain", "checkpoint*", "round-*.json"))
+    real = os.path.join(ROOT, "runs", "pc-test")
+    if os.path.isdir(real): shutil.copytree(real, os.path.join(RUNS, "pc-test"), ignore=shutil.ignore_patterns("*.brain", "checkpoint*", "round-*.json"))
     serve.Handler.runs = RUNS
     s = serve.server(0)
     threading.Thread(target=s.serve_forever, daemon=True).start()
@@ -124,7 +124,7 @@ def main():
         if not ok: bad.append(what)
     with Browser(1600, 1000) as b:
         url = f"http://127.0.0.1:{s.server_port}/lab.html"
-        for run, width in (("week", 1600), ("lesson-4", 1600), ("fresh", 1600), ("t3", 1600), ("week", 820), ("week", 400)):
+        for run, width in (("week", 1600), ("lesson-4", 1600), ("fresh", 1600), ("pc-test", 1600), ("week", 820), ("week", 400)):
             if not os.path.isdir(os.path.join(RUNS, run)): continue
             b.size(width, 1000)
             b.goto(f"{url}?run={run}")

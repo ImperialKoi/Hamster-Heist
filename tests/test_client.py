@@ -7,7 +7,7 @@ from browser import Browser, ROOT
 sys.path.insert(0, ROOT)
 import serve
 
-run = sys.argv[1] if len(sys.argv) > 1 else "runs/t1"
+run = sys.argv[1] if len(sys.argv) > 1 else "runs/pc-test"
 srv = serve.server(0)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 bad = 0
