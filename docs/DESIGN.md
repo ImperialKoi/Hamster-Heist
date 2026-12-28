@@ -54,7 +54,7 @@ Every stage is the same game with a shorter list, its own map and one new idea.
 - PPO with self-play, all in C (`trainer/`). Curriculum: next stage once the current one is mastered, old stages stay in the mix.
 - Duels: against itself, against older versions, against scripted bots. Most bots get a random character (greedy, timid, aggressive, clumsy) and older
   versions sometimes play less carefully: after the same training 76.6 % instead of 71.5 % against the bots. People play differently from its own kind, too.
-- **Practice starts**: a third of the solo matches (half as many duels) begin somewhere on the map, often close to a berry. Without them one run was
+- **Practice starts**: a third of the matches in the solo lessons begin somewhere on the map, often close to a berry (in duels they made no difference). Without them one run was
   stuck in lesson 4 for 80 M decisions: it had decided that the berry at the end of the ruler is not worth the risk. With them: 17-29 M. Such matches
   do not count for statistics, records or replays.
 - Step size and the bonus for unpredictability shrink with the square root of the decisions made. A constant step size stood still after 700 M decisions.

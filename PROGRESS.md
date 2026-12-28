@@ -108,3 +108,6 @@ Decisions:
   Cure: practice starts (`--scatter`, default 0.35). The stuck run continued with them clicked after 18 M decisions, two new runs needed 17 M and 29 M for that lesson.
   Lesson 2 also became much quicker (1,700-2,100 rounds instead of 3,600-13,000). Always check a run from zero after changing the trainer: the Pi will do exactly that.
 - `runs/pc-test` = t3 + its continuations xc and y1 joined into one story (3 h, 487,447 rounds). The shipped rivals come from it and from t4.
+- **Practice starts in duels** (`--scatter-duel`): tested from the same checkpoint, 16 minutes each: 1228 with, 1226 without, 50:50 against each other. No use, so off.
+  Two runs with the same settings can differ by 50-100 points and by a factor of two in the time a lesson takes: never judge a change from one run each.
+- A run from zero with the final trainer passes all seven lessons after 63-65 M decisions (14 minutes on this PC with 5 threads; estimated an hour or two on the Pi).
