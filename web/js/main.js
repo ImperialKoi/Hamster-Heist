@@ -287,7 +287,8 @@ async function change(make) {                                      // leaves the
     p.textContent = `That did not work: ${e.message}`;
     await new Promise((r) => setTimeout(r, 2500));
     p.textContent = before;
-    if (token === turnToken && !change.failed) { change.failed = true; await showTitle(); }
+    if (token !== turnToken) return null;
+    if (!change.failed) { change.failed = true; await showTitle(); } else $('cover').classList.add('gone');   // not even the title's match: then without a picture behind the menu
     return null;
   }
   change.failed = false;
