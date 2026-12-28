@@ -15,21 +15,20 @@ Double-click **`Play.bat`**. It opens the game in your browser. (Anywhere else: 
 | Roll | `W` `A` `S` `D` or arrows | left stick |
 | Jump | `Space` | A |
 | Dash: ram, leap, kick | `J`, `Shift` or mouse click | X |
-| Camera, again, pause | `C`, `R`, `Esc` | Y, View, Menu |
+| Camera, again, pause, full screen | `C`, `R`, `Esc`, `F` | Y, View, Menu |
 
 - **Play** starts a match against a rival of about your strength. Win and the next one is waiting.
+- **Wardrobe**: beat a rival for the first time and win its hat or fur for your own hamster.
 - **Lessons**: the eight stages the AI learnt on. In the first six you race its ghosts for medals.
 - **Watch it learn**: the AI untrained, after 1,000 rounds, after 5,000 ... all on the same board at once. You can join in.
-- **Replays**: every 1000th training match and all records, with graph, cameras and slow motion.
+- **Replays**: every 1000th training match and all records, with graph, cameras and slow motion. *Watch it* after a match shows, and saves, your own.
 - **Training lab**: how the learning goes, live.
 
 ## Train the AI on the Raspberry Pi 5
-```
-py package.py
-```
-makes `dist/hamster-heist-pi.tar.gz`. Copy it to the Pi, unpack it, run `./train.sh`. That is all; it trains for as long as you let it, survives
-power cuts, and shows the game and the training lab to every computer in your home network. When its AI has become stronger than the rivals in
-the game, they are replaced by itself. Step by step, with everything that can go wrong: [`pi/README.txt`](pi/README.txt).
+Everything is in one file: **`dist/hamster-heist-pi.tar.gz`**. Copy it to the Pi, unpack it, run `./train.sh`. That is all. It trains for as long as you
+let it, survives power cuts, and shows the game and the training lab to every computer in your home network. Once its AI is stronger than the
+rivals in the game, it replaces them by itself. Step by step, with everything that can go wrong: [`pi/README.txt`](pi/README.txt).
+(After changes to the game, `py package.py` builds the file again.)
 
 **Kaggle as a booster:** `dist/hamster-heist-kaggle/`, instructions in [`kaggle/README.txt`](kaggle/README.txt). A training is like a saved game: it can move between
 the machines in both directions.
