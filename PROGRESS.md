@@ -69,3 +69,18 @@ Decisions:
 - Reviews: only the "fun" one finished. The unfinished ones (RL, art, engine) looked at design v0. Transcripts:
   `~/.claude/projects/C--Users-ziwei-Downloads-ai-game/c2041ffe-14d1-4301-a738-cd089426430e/subagents/workflows/wf_1cbf1b34-6e9/`. Better to start
   new reviews of the current design than to resume that run.
+
+## Session 2 (2026-12-27, evening)
+- **Engine fix**: hamsters falling past the desk edge sank into the wall (they were outside the lookup grid). All solids are tested there now.
+- **ARM verified**: the real Pi binary runs in an emulator (`tools/unicorn`) and plays bit-identically: rules id e9f70802c26d everywhere.
+- **First whole training run** (`runs/t1`, 45 min on this PC): stages 1-7 mastered after 1,452 / 13,270 / 3,841 / 24,889 / 8,291 / 4,344 / 22,208 rounds,
+  then the desk: 65 % against the bots, Elo 1260 at 400 M decisions. All replays play back exactly in the browser. Habits (`tests/habits.py`): stores ~26 seeds
+  (raids back and forth), 3 of 5 berries, 0.3-0.8 of 2 walnuts, so matches always last the full 3 minutes. Hardly ever falls. Playing with less randomness
+  does not make it stronger (`tests/heat.py`).
+- **Changes to the lesson plan** because of that: practises the whole list with an idle rival until it works ("alone" in the log), a finished list pays more the
+  earlier it comes, weak old stages are repeated most, 512 matches at a time and 8192 per batch.
+- **Exploration floor**: run t2 forgot the jump button in the early stages (entropy 0.004) and got nowhere in stage 4. The bonus for randomness now rises while a
+  button is used less than a floor (`learn()` in train.c). Run t3 tests it. This would have cost days on the Pi.
+- **Art pipeline**: `art/README.md` is the guide. Two workflows run in parallel (their scripts are kept under
+  `~/.claude/projects/C--Users-ziwei-Downloads-ai-game/c2041ffe-14d1-4301-a738-cd089426430e/workflows/scripts/`): "model-the-props" (run wf_952f2ba6-4b6)
+  and "client-parts" (run wf_981d51db-33f). If a session ends while they run, check which files exist and continue from there.

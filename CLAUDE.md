@@ -42,4 +42,6 @@ Update `TASKS.md` and `PROGRESS.md` *as you go*, not at the end. Commit locally 
 - `trainer/` AI training (C) | `art/` Blender scripts | `web/` browser game | `docs/` design and style | `tests/`
 - Build: `PY build.py [win pi5 kaggle web test]`. Tests: `PY tests/test_engine.py`, `test_obs.py`, `test_wasm.py`, `fairness.py`, `bot_stats.py`
 - Train: `build/hamster.exe train --run runs/NAME --threads 8 --hours 0.5` (continues an existing run). Leave cores free for other work.
+- Art: `bash art/bl.sh art/make_props.py -- NAME` builds one prop, preview in `art/build/preview/`; `PY art/bake_maps.py [map] [--fast]` bakes the light of a map. Guide: `art/README.md`
+- Browser: `PY serve.py`; module contracts in `docs/CLIENT.md`; `PY tests/test_client.py runs/NAME` (replays and AI in the browser), `PY tests/habits.py runs/NAME 8 self` (what does the AI do?), `PY tests/test_arm.py` (Pi binary in an emulator)
 - Any change to rules or maps: rebuild `test` and `web`, run all tests.
