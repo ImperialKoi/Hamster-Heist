@@ -112,7 +112,10 @@ bool match_step(Match *m, const RewardCfg *c, float reward[2]) {
   m->phi[1] = phi[1];
   if (two) {  // a duel is zero-sum: what helps the rival hurts me
     float d = r0 - r1;
-    if (over && g->winner >= 0) d += g->winner == 0 ? c->win : -c->win;
+    if (over && g->winner >= 0) {  // a finished list counts more than just being ahead at sunrise, the more the earlier
+      float worth = c->win * (1.0f + hm_max(0.0f, (float)(g->end_tick - g->tick) / (float)(g->st->seconds * TICK_HZ)));
+      d += g->winner == 0 ? worth : -worth;
+    }
     reward[0] = d;
     reward[1] = -d;
   } else {    // alone: finish the list, the sooner the better

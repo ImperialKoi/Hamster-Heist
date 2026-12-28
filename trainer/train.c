@@ -28,7 +28,7 @@ double now_seconds(void) {
 }
 
 void train_defaults(TrainCfg *c) {
-  *c = (TrainCfg){.threads = 4, .matches = 256, .horizon = 64, .epochs = 3, .minibatch = 4096, .save_every = 1000, .patience = 400000000,
+  *c = (TrainCfg){.threads = 4, .matches = 512, .horizon = 64, .epochs = 3, .minibatch = 8192, .save_every = 1000, .patience = 400000000,
                   .last_stage = STAGE_COUNT - 1, .lr = 3e-4f, .gamma = 0.997f, .lambda = 0.95f, .kl = 0.012f, .seed = 1};
   strcpy(c->dir, "runs/main");
 }
@@ -56,6 +56,7 @@ typedef struct {
   uint64_t rules;
   int64_t next_brain, next_league;
   School school[STAGE_COUNT];
+  float alone;               // how often it lately finished the desk's whole list with nobody in the way
   Slot slot[SLOTS];
 } Save;
 
@@ -302,18 +303,20 @@ static void make_plan(Rng *rng) {
   Plan *p = &T.plan;
   int s = T.s.stage;
   for (int k = 0; k < STAGE_COUNT; k++) p->stage_p[k] = 0.0f;
-  if (s == 7) {
-    for (int k = T.c.first_stage; k < 6; k++) p->stage_p[k] = 0.02f;
-    p->stage_p[6] = 0.08f;
-    p->stage_p[7] = 0.80f;
-  } else {
-    p->stage_p[s] = 1.0f;
-    for (int k = T.c.first_stage; k < s; k++) p->stage_p[k] = 0.33f / (float)(s - T.c.first_stage);
-  }
+  float rest = s == 7 ? 0.25f : s ? 0.30f : 0.0f, sum = 0.0f, weak[STAGE_COUNT] = {0};
+  for (int k = T.c.first_stage; k < s; k++) sum += weak[k] = 1.05f - average(T.s.school[k].good, T.s.school[k].n) + (k == 6 ? 0.5f : 0.0f);
+  p->stage_p[s] = sum > 0.0f ? 1.0f - rest : 1.0f;
+  for (int k = T.c.first_stage; k < s && sum > 0.0f; k++) p->stage_p[k] = rest * weak[k] / sum;  // old lessons, mostly the ones it is forgetting
   float wins = average(T.s.school[s].good, T.s.school[s].n);
   p->self_p = 0.55f;
   p->bot_p = s >= 6 && T.s.school[s].n > 100 ? fmaxf(0.08f, 0.3f - 0.25f * wins) : 0.3f;
   float kinds[BOT_COUNT] = {0.02f, 0.16f, 0.22f, 0.3f, 0.3f};
+  if (s == 7) {  // The whole list is a lot at once: practise it with a rival that just sits there, until that works.
+    float idle = 0.03f + 0.30f * (1.0f - T.s.alone);
+    p->self_p -= idle * 0.7f;
+    kinds[BOT_IDLE] = idle / p->bot_p * 0.98f;
+    p->bot_p += idle;
+  }
   memcpy(p->bot_kind_p, kinds, sizeof kinds);
   // Play mostly against the older versions that still win sometimes.
   float weight[SLOTS];
@@ -401,7 +404,7 @@ static int load_checkpoint(void) {  // 1 loaded, 0 none there, -1 unusable
   FILE *f = fopen(path_to("checkpoint.bin"), "rb");
   if (!f) return 0;
   Save s;
-  bool ok = fread(&s, sizeof s, 1, f) == 1 && !memcmp(s.magic, "HHSAVE1", 8) && s.obs == OBS_N && s.hidden1 == HIDDEN1 && s.hidden2 == HIDDEN2;
+  bool ok = fread(&s, sizeof s, 1, f) == 1 && !memcmp(s.magic, "HHSAVE2", 8) && s.obs == OBS_N && s.hidden1 == HIDDEN1 && s.hidden2 == HIDDEN2;
   if (ok) {
     T.s = s;
     float *pi[] = {T.pi, T.m_pi, T.v_pi}, *vf[] = {T.vf, T.m_vf, T.v_vf};
@@ -447,13 +450,15 @@ static void book(const Result *r) {
   int full = 0;
   for (int k = 0; k < KINDS; k++) full += STAGES[r->stage].need[k] ? 1000 : 0;
   bool finished = duel ? r->winner >= 0 && r->points[r->winner] >= full : r->points[0] >= full;
-  if (!duel || r->foe == FOE_BOT) {
+  bool practice = duel && r->foe == FOE_BOT && r->bot == BOT_IDLE;
+  if (practice && r->stage == STAGE_COUNT - 1) T.s.alone += 0.01f * ((float)(finished && won) - T.s.alone);
+  if (!duel || (r->foe == FOE_BOT && !practice)) {
     s->good[s->at] = duel ? (won ? 1.0f : r->winner < 0 ? 0.5f : 0.0f) : finished;
     s->secs[s->at] = (float)r->ticks / TICK_HZ;
     s->at = (s->at + 1) % WINDOW;
     if (s->n < WINDOW) s->n++;
   }
-  if (duel && r->foe != FOE_SELF && (r->stage == T.s.stage || r->stage == STAGE_COUNT - 1)) {
+  if (duel && r->foe != FOE_SELF && !practice && (r->stage == T.s.stage || r->stage == STAGE_COUNT - 1)) {
     Slot *o = r->foe >= 0 ? &T.s.slot[r->foe] : 0;
     float foe = o ? o->elo : BOT_ELO[r->bot], got = won ? 1.0f : r->winner < 0 ? 0.5f : 0.0f;
     T.s.elo += 2.0f * (got - 1.0f / (1.0f + powf(10.0f, (foe - T.s.elo) / 400.0f)));
@@ -461,7 +466,7 @@ static void book(const Result *r) {
   }
   if (round % T.c.save_every == 0) save_replay(r, round, "round", "every so many rounds");
   // Records. A new one must be clearly better, so that a day of training does not leave thousands of files.
-  if (finished && (!s->fastest || r->ticks < s->fastest - TICK_HZ / 4)) {
+  if (finished && !practice && (!s->fastest || r->ticks < s->fastest - TICK_HZ / 4)) {
     s->fastest = r->ticks;
     save_replay(r, round, "fastest", "fastest finish so far");
   }
@@ -499,8 +504,8 @@ static void report(const Tally *a, bool quiet) {
     fclose(f);
   }
   if ((f = fopen(path_to("status.tmp"), "wb"))) {
-    fprintf(f, "{\"time\":%lld,\"hours\":%.4f,\"round\":%lld,\"decisions\":%lld,\"per_second\":%.0f,\"stage\":%d,\"mastery\":%.3f,\"needed\":%.2f,\"elo\":%.0f,\"temperature\":%.1f,\"threads\":%d,\"rules\":\"%012llx\",\"stages\":[",
-            (long long)time(0), T.s.seconds / 3600, (long long)T.s.round, (long long)T.s.decisions, speed, T.s.stage + 1, good, MASTERED[T.s.stage], T.s.elo, temperature(), pool_size(), (unsigned long long)T.s.rules);
+    fprintf(f, "{\"time\":%lld,\"hours\":%.4f,\"round\":%lld,\"decisions\":%lld,\"per_second\":%.0f,\"stage\":%d,\"mastery\":%.3f,\"alone\":%.3f,\"needed\":%.2f,\"elo\":%.0f,\"temperature\":%.1f,\"threads\":%d,\"rules\":\"%012llx\",\"stages\":[",
+            (long long)time(0), T.s.seconds / 3600, (long long)T.s.round, (long long)T.s.decisions, speed, T.s.stage + 1, good, T.s.alone, MASTERED[T.s.stage], T.s.elo, temperature(), pool_size(), (unsigned long long)T.s.rules);
     for (int k = 0; k < STAGE_COUNT; k++) {
       const School *q = &T.s.school[k];
       fprintf(f, "%s{\"name\":\"%s\",\"rounds\":%lld,\"mastery\":%.3f,\"seconds\":%.1f,\"fastest\":%.2f}", k ? "," : "", STAGES[k].name, (long long)q->matches, average(q->good, q->n), average(q->secs, q->n), (double)q->fastest / TICK_HZ);
@@ -510,8 +515,8 @@ static void report(const Tally *a, bool quiet) {
     replace_file(path_to("status.tmp"), path_to("status.json"));
   }
   if (!quiet) {
-    printf("%7.2f h  round %8lld  stage %d %-8s %3.0f %% %5.1f s | %6.2f M decisions, %4.0fk/s (%2.0f %% playing) | score %6.2f  value err %.3f  kl %.4f  entropy %.2f %.2f %.2f  lr %.1e  elo %4.0f\n", T.s.seconds / 3600, (long long)T.s.round,
-           T.s.stage + 1, STAGES[T.s.stage].name, good * 100, secs, (double)T.s.decisions / 1e6, speed / 1e3, 100 * a->play / (a->play + a->learn + 1e-9), a->n ? a->score / a->n : 0, a->p.v_loss / n, a->p.approx_kl / n, a->p.entropy[0] / n,
+    printf("%7.2f h  round %8lld  stage %d %-8s %3.0f %% %5.1f s, alone %3.0f %% | %6.2f M decisions, %4.0fk/s (%2.0f %% playing) | score %6.2f  value err %.3f  kl %.4f  entropy %.2f %.2f %.2f  lr %.1e  elo %4.0f\n", T.s.seconds / 3600, (long long)T.s.round,
+           T.s.stage + 1, STAGES[T.s.stage].name, good * 100, secs, T.s.alone * 100, (double)T.s.decisions / 1e6, speed / 1e3, 100 * a->play / (a->play + a->learn + 1e-9), a->n ? a->score / a->n : 0, a->p.v_loss / n, a->p.approx_kl / n, a->p.entropy[0] / n,
            a->p.entropy[1] / n, a->p.entropy[2] / n, T.lr, T.s.elo);
     fflush(stdout);
   }
@@ -558,7 +563,7 @@ int train(const TrainCfg *c) {
     return 1;
   }
   if (!loaded) {
-    T.s = (Save){.magic = "HHSAVE1", .obs = OBS_N, .hidden1 = HIDDEN1, .hidden2 = HIDDEN2, .stage = c->first_stage, .lr = c->lr, .elo = 700.0f, .next_brain = 1000, .next_league = 0};
+    T.s = (Save){.magic = "HHSAVE2", .obs = OBS_N, .hidden1 = HIDDEN1, .hidden2 = HIDDEN2, .stage = c->first_stage, .lr = c->lr, .elo = 700.0f, .next_brain = 1000, .next_league = 0};
     nn_init_orthogonal(&PI, T.pi, 0.01f, c->seed);
     nn_init_orthogonal(&VF, T.vf, 1.0f, c->seed + 1);
     T.pi[PI.l[PI.n - 1].b + ACT.off[1] + 1] = -2.0f;  // start out jumping and dashing now and then, not all the time

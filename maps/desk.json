@@ -12,12 +12,13 @@
   {"model": "flowerpot", "at": [10, 8.4, 0], "mirror": true},
   {"model": "gumdrop", "at": [7.3, 7.2, 0], "mirror": true},
   {"model": "ruler_plank", "at": [8, -12.9, 0], "rot": 90, "mirror": true},
-  {"model": "lamp_base", "at": [-14.6, 8.7, 0], "mirror": "music_box"},
+  {"model": "lamp_base", "at": [-14.6, 8.7, 0]},
+  {"model": "music_box", "at": [14.6, 8.7, 0]},
   {"model": "block", "at": [10.8, 2.8, 0], "rot": 25, "mirror": true},
   {"model": "candle", "at": [6.2, -7.2, 0], "mirror": true},
   {"model": "pencil", "at": [7.6, 0.2, 0], "rot": -8, "mirror": true},
-  {"model": "crayon", "at": [16.5, 2.9, 0], "rot": 90, "mirror": true},
-  {"model": "crayon", "at": [16.5, -7.9, 0], "rot": 90, "mirror": true},
+  {"model": "crayon", "at": [16.5, 2.9, 0], "rot": 90, "mirror": "crayon_b"},
+  {"model": "crayon_b", "at": [16.5, -7.9, 0], "rot": 90, "mirror": "crayon"},
   {"model": "cards", "at": [11.8, -8.4, 0], "rot": 15, "mirror": true},
   {"model": "spool", "at": [2.6, -8.6, 0], "mirror": true}
  ]}

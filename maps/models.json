@@ -32,6 +32,7 @@
   "block":        {"solid": [{"kind": "box", "size": [1.5, 1.5, 1.5], "pos": [0, 0, 0.75], "round": 0.12}]},
   "pencil":       {"solid": [{"kind": "cap", "pos": [-2.45, 0, 0.17], "end": [2.45, 0, 0.17], "radius": 0.17}]},
   "crayon":       {"solid": [{"kind": "cap", "pos": [-2.3, 0, 0.3], "end": [2.3, 0, 0.3], "radius": 0.3}]},
+  "crayon_b":     {"solid": [{"kind": "cap", "pos": [-2.3, 0, 0.3], "end": [2.3, 0, 0.3], "radius": 0.3}]},
   "eraser":       {"solid": [{"kind": "box", "size": [2.0, 1.1, 0.6], "pos": [0, 0, 0.3], "round": 0.12}]},
   "cards":        {"solid": [{"kind": "box", "size": [2.8, 2.0, 0.35], "pos": [0, 0, 0.175], "round": 0.04}]},
   "spool":        {"solid": [{"kind": "cyl", "radius": 0.8, "height": 1.2, "pos": [0, 0, 0.6], "round": 0.08}]},
