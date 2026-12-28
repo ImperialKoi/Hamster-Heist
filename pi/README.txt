@@ -54,6 +54,11 @@ a first rival, and at last the whole game on the desk. It moves on when it is
 good enough. The last lesson never ends, there it just keeps getting better:
 against itself, against older versions of itself, against scripted hamsters.
 
+How long does it take? We had no Raspberry Pi to measure on, so this is an
+estimate: an hour or two for the first seven lessons, about a day until it is
+as strong as the rivals the game comes with. After that every further week
+still helps, but in smaller steps.
+
 "Strength" is an Elo number as in chess: with 100 points more than the
 opponent you win about 64 of 100 games.
 

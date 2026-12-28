@@ -4,11 +4,12 @@
 Works on any Python 3.8+, also on the Raspberry Pi. Training runs in runs/ can be read (never changed) by the page:
 
     /runs/                        [{"name", "changed", "status"}, ...] newest first
+    /runs/NAME/replays/           what replays/index.jsonl says about all records and the latest 300 others, newest first
     /runs/NAME/brains/            [{"file", "round", "stage", "elo", "decisions", "rules"}, ...] oldest first
     /runs/NAME/status.json | log.csv | replays/index.jsonl | replays/FOLDER/FILE.json | brains/FILE.brain
     ?from=BYTES                   only what was added to log.csv or index.jsonl after that position
 """
-import argparse, functools, glob, http.server, json, os, re, struct, urllib.parse, webbrowser
+import argparse, collections, functools, glob, http.server, json, os, re, struct, urllib.parse, webbrowser
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 FILE = re.compile(r"[\w-]+/(status\.json|log\.csv|replays/index\.jsonl|replays/[\w-]+/[\w-]+\.json|brains/[\w-]+\.brain)")
@@ -38,6 +39,23 @@ def list_brains(folder):
     return sorted(out, key=lambda b: b["round"])
 
 
+def list_replays(folder):
+    regular, records = collections.deque(maxlen=300), collections.deque(maxlen=1500)   # after months there are tens of thousands
+    try:
+        with open(os.path.join(folder, "replays", "index.jsonl"), encoding="utf8", errors="replace") as f:
+            for n, line in enumerate(f):
+                (regular if '"why":"every' in line else records).append((n, line))
+    except OSError:
+        pass
+    out = []
+    for _, line in sorted([*regular, *records], reverse=True):
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            pass                                                 # the last line is being written right now
+    return out
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     runs = os.path.join(ROOT, "runs")
@@ -52,6 +70,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             name = url.path[6:]
             if re.fullmatch(r"[\w-]+/brains/", name):
                 return self.answer(json.dumps(list_brains(os.path.join(self.runs, name))).encode(), "application/json")
+            if re.fullmatch(r"[\w-]+/replays/", name):
+                return self.answer(json.dumps(list_replays(os.path.join(self.runs, name[:-9]))).encode(), "application/json")
             if FILE.fullmatch(name):
                 try:
                     with open(os.path.join(self.runs, name), "rb") as f:

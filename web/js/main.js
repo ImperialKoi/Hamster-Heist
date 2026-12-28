@@ -428,9 +428,8 @@ async function showTheatre() {
   if (run?.mode !== 'title') await showTitle();
   const runs = (await getJson('/runs/')) || [], lists = [];
   for (const r of runs.slice(0, 6)) {
-    const t = await fetch(`/runs/${r.name}/replays/index.jsonl`).then((x) => (x.ok ? x.text() : '')).catch(() => '');
-    const replays = t.split('\n').filter(Boolean).flatMap((l) => { try { const j = JSON.parse(l); return [{ ...j, file: `/runs/${r.name}/replays/${j.file}` }]; } catch { return []; } });
-    if (replays.length) lists.push({ name: r.name, replays: replays.reverse() });
+    const replays = ((await getJson(`/runs/${r.name}/replays/`)) || []).map((q) => ({ ...q, file: `/runs/${r.name}/replays/${q.file}` }));
+    if (replays.length) lists.push({ name: r.name, replays });
   }
   screens.show('theatre', { shipped: data.replays || [], runs: lists });
 }
